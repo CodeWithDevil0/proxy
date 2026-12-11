@@ -38,13 +38,42 @@ function stripClientIdentity(data) {
   for (const name of identityHeaders) delete headers[name];
 }
 
+// Le navigateur envoie "Origin: https://<notre-proxy>" puisque la page vit sur
+// notre origine : le site distant attend sa propre origine et renvoie 403.
+// On remplace l'origine du proxy par l'origine réelle du site cible.
+function rewriteOrigin(data) {
+  const headers = data.headers || {};
+  const origin = headers.origin;
+  if (!origin || !data.url) return;
+  let remote;
+  try {
+    const u = new URL(data.url);
+    remote = u.protocol + "//" + u.host;
+  } catch (e) {
+    return;
+  }
+  const host = data.clientRequest && data.clientRequest.headers.host;
+  if (host && (origin === "http://" + host || origin === "https://" + host)) {
+    headers.origin = remote;
+  }
+}
+
 const unblocker = new Unblocker({
   prefix: "/proxy/",
-  requestMiddleware: [stripClientIdentity],
+  requestMiddleware: [stripClientIdentity, rewriteOrigin],
   responseMiddleware: [stripFramingHeaders],
 });
 
 app.use(cors());
+
+// Script client patché (bugs d'unblocker corrigés : fixUrl sur non-strings,
+// Request.url en lecture seule) — doit être servi AVANT le middleware unblocker,
+// qui répond sinon avec le fichier non patché du paquet.
+app.get("/proxy/client/unblocker-client.js", (req, res) => {
+  res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.sendFile(path.join(__dirname, "public", "unblocker-client.js"));
+});
 
 // Doit être l'un des premiers app.use() : unblocker intercepte /proxy/<url>
 app.use(unblocker);
