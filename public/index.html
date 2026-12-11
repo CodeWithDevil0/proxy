@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnonProxy — Navigation anonyme</title>
+  <style>
+    :root {
+      --bar-h: 64px;
+      --bg: #0b0e14;
+      --bar-bg: rgba(15, 19, 28, 0.92);
+      --panel: #121724;
+      --border: #222a3d;
+      --text: #e7eaf3;
+      --muted: #8a93a8;
+      --accent: #6c8cff;
+      --accent-2: #8b5cf6;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    /* ---------- Barre de navigation fixe ---------- */
+    .navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--bar-h);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 18px;
+      background: var(--bar-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .brand .logo {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .brand span em {
+      font-style: normal;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .url-form {
+      flex: 1;
+      display: flex;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .url-input {
+      flex: 1;
+      min-width: 0;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0c101a;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .url-input::placeholder { color: var(--muted); }
+
+    .url-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.18);
+    }
+
+    .btn {
+      height: 40px;
+      padding: 0 20px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.15s, transform 0.1s, border-color 0.2s;
+    }
+
+    .btn:hover { filter: brightness(1.15); border-color: #313c58; }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #fff;
+    }
+
+    /* ---------- Indicateur de chargement ---------- */
+    .loader {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 118px;
+      justify-content: flex-end;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 3px solid rgba(138, 147, 168, 0.3);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .loader.active .spinner { opacity: 1; }
+
+    .loader-label {
+      font-size: 12.5px;
+      color: var(--muted);
+      opacity: 0;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+
+    .loader.active .loader-label { opacity: 1; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- Écran d'accueil (overlay au-dessus de l'iframe) ---------- */
+    .welcome {
+      position: fixed;
+      top: var(--bar-h);
+      left: 0;
+      width: 100vw;
+      height: calc(100vh - var(--bar-h));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      background:
+        radial-gradient(ellipse 700px 400px at 50% 0%, rgba(108, 140, 255, 0.12), transparent),
+        var(--bg);
+      z-index: 10;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .welcome.hidden { display: none; }
+
+    .welcome h1 {
+      font-size: clamp(26px, 4vw, 40px);
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .welcome h1 em {
+      font-style: normal;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .welcome p { color: var(--muted); font-size: 15px; max-width: 520px; line-height: 1.6; }
+
+    .suggestions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+    .chip {
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: border-color 0.2s, filter 0.15s;
+    }
+
+    .chip:hover { border-color: var(--accent); filter: brightness(1.2); }
+
+    /* ---------- Iframe ---------- */
+    #frame {
+      position: fixed;
+      top: var(--bar-h);
+      left: 0;
+      width: 100vw;
+      height: calc(100vh - var(--bar-h));
+      border: none;
+      background: #ffffff;
+      z-index: 1;
+    }
+
+    @media (max-width: 640px) {
+      .brand span { display: none; }
+      .loader-label { display: none; }
+      .loader { min-width: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barre de navigation -->
+  <header class="navbar">
+    <div class="brand">
+      <div class="logo">&#9678;</div>
+      <span>Anon<em>Proxy</em></span>
+    </div>
+
+    <form class="url-form" id="urlForm" autocomplete="off">
+      <input
+        class="url-input"
+        id="urlInput"
+        type="text"
+        inputmode="url"
+        spellcheck="false"
+        placeholder="Saisissez une URL… (ex: exemple.com)"
+        aria-label="URL à proxifier"
+      />
+      <button class="btn btn-primary" id="goBtn" type="submit">Aller</button>
+      <button class="btn" id="homeBtn" type="button">Accueil</button>
+    </form>
+
+    <div class="loader" id="loader" aria-live="polite">
+      <div class="spinner"></div>
+      <span class="loader-label">Chargement…</span>
+    </div>
+  </header>
+
+  <!-- Écran d'accueil -->
+  <section class="welcome" id="welcome">
+    <h1>Naviguez de façon <em>anonyme</em></h1>
+    <p>
+      Entrez une URL dans la barre ci-dessus : la page s'affichera via le proxy,
+      sans exposer votre IP ni vos en-têtes auprès du site visité.
+    </p>
+    <div class="suggestions">
+      <button class="chip" data-url="https://example.com">example.com</button>
+      <button class="chip" data-url="https://en.wikipedia.org">wikipedia.org</button>
+      <button class="chip" data-url="https://www.wikipedia.org">wikipedia (fr)</button>
+    </div>
+  </section>
+
+  <!-- Zone de navigation -->
+  <iframe id="frame" title="Contenu proxifié" allow="fullscreen"></iframe>
+
+  <script>
+    // ============================================================
+    // Configuration : URL du backend.
+    // "" = même serveur que cette page (défaut, fonctionne en local
+    // et sur Render). Renseignez une URL absolue si le frontend est
+    // hébergé ailleurs, ex: "https://mon-proxy.onrender.com"
+    // ============================================================
+    const BACKEND_URL = "";
+
+    const iframe = document.getElementById("frame");
+    const form = document.getElementById("urlForm");
+    const input = document.getElementById("urlInput");
+    const homeBtn = document.getElementById("homeBtn");
+    const loader = document.getElementById("loader");
+    const welcome = document.getElementById("welcome");
+
+    // Ajoute https:// si l'utilisateur l'oublie, renvoie null si vide
+    function normalizeUrl(raw) {
+      let url = (raw || "").trim();
+      if (!url) return null;
+      if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+      return url;
+    }
+
+    function buildProxyUrl(target) {
+      const base = (BACKEND_URL || "").replace(/\/+$/, "");
+      return base + "/proxy/" + target;
+    }
+
+    function setLoading(active) {
+      loader.classList.toggle("active", active);
+    }
+
+    function navigate(rawUrl) {
+      const url = normalizeUrl(rawUrl !== undefined ? rawUrl : input.value);
+      if (!url) {
+        input.focus();
+        return;
+      }
+      input.value = url;
+      welcome.classList.add("hidden");
+      setLoading(true);
+      iframe.src = buildProxyUrl(url);
+    }
+
+    // Validation : bouton "Aller" ou touche Entrée
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      navigate();
+    });
+
+    // Bouton "Accueil" : vide l'iframe et revient à l'écran d'accueil
+    homeBtn.addEventListener("click", () => {
+      iframe.src = "about:blank";
+      setLoading(false);
+      welcome.classList.remove("hidden");
+    });
+
+    // L'iframe a terminé son chargement
+    iframe.addEventListener("load", () => setLoading(false));
+
+    // Suggestions de l'écran d'accueil
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => navigate(chip.dataset.url));
+    });
+  </script>
+</body>
+</html>
