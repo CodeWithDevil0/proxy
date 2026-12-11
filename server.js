@@ -6,6 +6,12 @@ const Unblocker = require("unblocker");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Derrière le reverse proxy de Render (TLS terminé à la frontière), le serveur Node
+// reçoit du HTTP : sans cela, unblocker génère des redirections en "http://" ce qui
+// déclenche un Mixed Content bloqué par le navigateur (chargement infini dans l'iframe).
+// Avec "trust proxy", req.protocol lit X-Forwarded-Proto et renvoie "https".
+app.set("trust proxy", true);
+
 // Retire des réponses proxifiées les en-têtes qui bloquent l'affichage dans une <iframe>.
 // (unblocker supprime déjà le CSP standard ; on couvre aussi X-Frame-Options et les variantes.)
 function stripFramingHeaders(data) {
