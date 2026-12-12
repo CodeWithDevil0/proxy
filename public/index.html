@@ -15,6 +15,7 @@
       --muted: #8a93a8;
       --accent: #6c8cff;
       --accent-2: #8b5cf6;
+      --danger: #ff8a8a;
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -132,7 +133,7 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      min-width: 118px;
+      min-width: 160px;
       justify-content: flex-end;
     }
 
@@ -160,6 +161,24 @@
     .loader.active .loader-label { opacity: 1; }
 
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- Bandeau d'erreur ---------- */
+    .error-bar {
+      position: fixed;
+      top: var(--bar-h);
+      left: 0;
+      right: 0;
+      display: none;
+      padding: 10px 18px;
+      background: rgba(60, 18, 24, 0.95);
+      border-bottom: 1px solid #5a2630;
+      color: var(--danger);
+      font-size: 13.5px;
+      line-height: 1.5;
+      z-index: 15;
+    }
+
+    .error-bar.visible { display: block; }
 
     /* ---------- Écran d'accueil (overlay au-dessus de l'iframe) ---------- */
     .welcome {
@@ -249,7 +268,7 @@
         type="text"
         inputmode="url"
         spellcheck="false"
-        placeholder="Saisissez une URL… (ex: exemple.com)"
+        placeholder="Saisissez une URL… (ex: youtube.com)"
         aria-label="URL à proxifier"
       />
       <button class="btn btn-primary" id="goBtn" type="submit">Aller</button>
@@ -258,9 +277,12 @@
 
     <div class="loader" id="loader" aria-live="polite">
       <div class="spinner"></div>
-      <span class="loader-label">Chargement…</span>
+      <span class="loader-label" id="loaderLabel">Chargement…</span>
     </div>
   </header>
+
+  <!-- Bandeau d'erreur -->
+  <div class="error-bar" id="errorBar" role="alert"></div>
 
   <!-- Écran d'accueil -->
   <section class="welcome" id="welcome">
@@ -270,101 +292,25 @@
       sans exposer votre IP ni vos en-têtes auprès du site visité.
     </p>
     <div class="suggestions">
-      <button class="chip" data-url="https://example.com">example.com</button>
+      <button class="chip" data-url="https://www.youtube.com">youtube.com</button>
+      <button class="chip" data-url="https://www.twitch.tv">twitch.tv</button>
       <button class="chip" data-url="https://en.wikipedia.org">wikipedia.org</button>
-      <button class="chip" data-url="https://www.wikipedia.org">wikipedia (fr)</button>
+      <button class="chip" data-url="https://example.com">example.com</button>
     </div>
   </section>
 
   <!-- Zone de navigation -->
-  <iframe id="frame" title="Contenu proxifié" allow="fullscreen"></iframe>
+  <iframe
+    id="frame"
+    title="Contenu proxifié"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share"
+    allowfullscreen
+  ></iframe>
 
-  <script>
-    // ============================================================
-    // Configuration : URL du backend.
-    // "" = même serveur que cette page (défaut, fonctionne en local
-    // et sur Render). Renseignez une URL absolue si le frontend est
-    // hébergé ailleurs, ex: "https://mon-proxy.onrender.com"
-    // ============================================================
-    const BACKEND_URL = "";
-
-    const iframe = document.getElementById("frame");
-    const form = document.getElementById("urlForm");
-    const input = document.getElementById("urlInput");
-    const homeBtn = document.getElementById("homeBtn");
-    const loader = document.getElementById("loader");
-    const welcome = document.getElementById("welcome");
-
-    // Ajoute https:// si l'utilisateur l'oublie, renvoie null si vide
-    function normalizeUrl(raw) {
-      let url = (raw || "").trim();
-      if (!url) return null;
-      if (!/^https?:\/\//i.test(url)) url = "https://" + url;
-      return url;
-    }
-
-    // URL proxifiée au format "type CroxyProxy" :
-    //   /<chemin réel>?__cpo=<base64url(origin)>
-    // L'URL garde le vrai chemin du site → les SPA (TikTok, Twitch…)
-    // voient un location.pathname correct.
-    function buildProxyUrl(target) {
-      const base = (BACKEND_URL || "").replace(/\/+$/, "");
-      const u = new URL(target);
-      const cpo = btoa(u.origin)
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_")
-        .replace(/=+$/, "");
-      let search = (u.search || "").replace(/^\?/, "");
-      search = search
-        .split("&")
-        .filter((p) => p && !p.startsWith("__cpo=") && !p.startsWith("__cpa="))
-        .join("&");
-      return (
-        base +
-        (u.pathname || "/") +
-        (search ? "?" + search + "&" : "?") +
-        "__cpo=" +
-        cpo +
-        (u.hash || "")
-      );
-    }
-
-    function setLoading(active) {
-      loader.classList.toggle("active", active);
-    }
-
-    function navigate(rawUrl) {
-      const url = normalizeUrl(rawUrl !== undefined ? rawUrl : input.value);
-      if (!url) {
-        input.focus();
-        return;
-      }
-      input.value = url;
-      welcome.classList.add("hidden");
-      setLoading(true);
-      iframe.src = buildProxyUrl(url);
-    }
-
-    // Validation : bouton "Aller" ou touche Entrée
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      navigate();
-    });
-
-    // Bouton "Accueil" : vide l'iframe et revient à l'écran d'accueil
-    homeBtn.addEventListener("click", () => {
-      iframe.src = "about:blank";
-      setLoading(false);
-      welcome.classList.remove("hidden");
-    });
-
-    // L'iframe a terminé son chargement
-    iframe.addEventListener("load", () => setLoading(false));
-
-    // Suggestions de l'écran d'accueil
-    document.querySelectorAll(".chip").forEach((chip) => {
-      chip.addEventListener("click", () => navigate(chip.dataset.url));
-    });
-  </script>
+  <!-- Scramjet : le coeur puis l'API du controller (scripts classiques, pas des
+       modules : ils posent les globales $scramjet et $scramjetController). -->
+  <script src="/scramjet/scramjet.js"></script>
+  <script src="/controller/controller.api.js"></script>
+  <script type="module" src="/proxy-client.js"></script>
 </body>
 </html>

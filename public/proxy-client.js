@@ -1,0 +1,173 @@
+// Cablage de l'interface sur Scramjet.
+//
+// Pourquoi Scramjet et pas une reecriture d'URL cote serveur : les sites qui
+// fabriquent leurs URL a l'execution (segments DASH/HLS pousses dans
+// MediaSource, GraphQL, WebSocket) ne sont jamais vus par une regex appliquee
+// au HTML. L'interception se fait donc dans le navigateur, au niveau requete :
+//
+//   page -> Service Worker (Scramjet) -> transport epoxy (pile TLS en WASM)
+//        -> WebSocket Wisp -> relais TCP du serveur -> site distant
+//
+// scramjet.js et controller.api.js sont charges en amont par index.html comme
+// scripts classiques : les globales $scramjet et $scramjetController existent
+// deja ici. Seul le transport est un module ES, d'ou l'import ci-dessous.
+
+import EpoxyClient from "/epoxy/index.mjs";
+
+const PREFIX = "/~/sj/";
+const SW_PATH = "/sw.js";
+
+export const WISP_URL =
+  (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/wisp/";
+
+const iframe = document.getElementById("frame");
+const form = document.getElementById("urlForm");
+const input = document.getElementById("urlInput");
+const homeBtn = document.getElementById("homeBtn");
+const loader = document.getElementById("loader");
+const loaderLabel = document.getElementById("loaderLabel");
+const welcome = document.getElementById("welcome");
+const errorBar = document.getElementById("errorBar");
+
+let readyPromise = null;
+let frame = null;
+
+function setLoading(active, label) {
+  loader.classList.toggle("active", active);
+  loaderLabel.textContent = label || "Chargement…";
+}
+
+function showError(message) {
+  errorBar.textContent = message;
+  errorBar.classList.add("visible");
+}
+
+function clearError() {
+  errorBar.textContent = "";
+  errorBar.classList.remove("visible");
+}
+
+function normalizeUrl(raw) {
+  const value = (raw || "").trim();
+  if (!value) return null;
+  if (/^https?:\/\//i.test(value)) return value;
+  return "https://" + value;
+}
+
+// Le Controller exige un objet ServiceWorker actif, pas une registration.
+// Au tout premier chargement la page n'est pas encore controlee et
+// navigator.serviceWorker.controller vaut null : on retombe sur
+// registration.active, qui existe des que le worker est active.
+async function getServiceWorker() {
+  const registration = await navigator.serviceWorker.register(SW_PATH);
+  await navigator.serviceWorker.ready;
+  const worker = navigator.serviceWorker.controller || registration.active;
+  if (!worker) throw new Error("Service Worker enregistre mais aucun worker actif.");
+  return worker;
+}
+
+async function boot() {
+  if (!window.isSecureContext) {
+    throw new Error(
+      "Contexte non securise : le Service Worker exige HTTPS (ou http://localhost)."
+    );
+  }
+  if (!("serviceWorker" in navigator)) {
+    throw new Error("Ce navigateur n'expose pas les Service Workers.");
+  }
+  if (typeof self.$scramjetController === "undefined") {
+    throw new Error(
+      "/scramjet/scramjet.js et /controller/controller.api.js doivent etre charges avant ce module."
+    );
+  }
+
+  const Controller = self.$scramjetController.Controller;
+  const controller = new Controller({
+    serviceworker: await getServiceWorker(),
+    transport: new EpoxyClient({ wisp: WISP_URL }),
+    config: {
+      prefix: PREFIX,
+      scramjetPath: "/scramjet/scramjet.js",
+      wasmPath: "/scramjet/scramjet.wasm",
+      injectPath: "/controller/controller.inject.js",
+    },
+  });
+  await controller.wait();
+
+  frame = controller.createFrame(iframe);
+  return controller;
+}
+
+// Idempotent : les navigations suivantes reutilisent le meme controller et la
+// meme frame. Un echec vide le cache pour qu'un nouvel essai reparte propre.
+function ensureReady() {
+  if (!readyPromise) {
+    readyPromise = boot().catch(function (err) {
+      readyPromise = null;
+      frame = null;
+      throw err;
+    });
+  }
+  return readyPromise;
+}
+
+async function navigate(rawUrl) {
+  const url = normalizeUrl(rawUrl !== undefined ? rawUrl : input.value);
+  if (!url) {
+    input.focus();
+    return;
+  }
+
+  let target;
+  try {
+    target = new URL(url).href;
+  } catch (e) {
+    showError("URL invalide : " + url);
+    return;
+  }
+
+  clearError();
+  input.value = target;
+  welcome.classList.add("hidden");
+  setLoading(true, "Connexion au tunnel…");
+
+  try {
+    await ensureReady();
+  } catch (err) {
+    setLoading(false);
+    showError("Proxy indisponible : " + err.message);
+    return;
+  }
+
+  setLoading(true, "Chargement…");
+  frame.go(target);
+}
+
+form.addEventListener("submit", function (event) {
+  event.preventDefault();
+  navigate();
+});
+
+homeBtn.addEventListener("click", function () {
+  iframe.src = "about:blank";
+  setLoading(false);
+  clearError();
+  welcome.classList.remove("hidden");
+});
+
+iframe.addEventListener("load", function () {
+  setLoading(false);
+});
+
+const chips = document.querySelectorAll(".chip");
+for (let i = 0; i < chips.length; i++) {
+  chips[i].addEventListener("click", function () {
+    navigate(this.dataset.url);
+  });
+}
+
+// Le worker, le WASM et le transport demarrent des l'ouverture de la page :
+// la premiere navigation ne paie plus l'amorcage.
+ensureReady().catch(function (err) {
+  showError("Proxy indisponible : " + err.message);
+});

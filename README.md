@@ -1,35 +1,108 @@
 # AnonProxy
 
-Serveur proxy web anonyme (style CroxyProxy) en Node.js, avec interface frontend moderne.
+Serveur proxy web (style CroxyProxy) en Node.js, avec interface frontend.
 Prêt à être déployé sur **Render.com**.
 
-Le serveur expose deux schémas d'URL pour les pages distantes :
+Deux chemins de proxy cohabitent dans le même service.
 
-- **`/<chemin réel>?__cpo=<base64url(origin)>`** (format CroxyProxy, utilisé par
-  l'interface) — l'URL du navigateur garde le vrai chemin du site, ce qui permet aux SPA
-  (TikTok, Twitch, YouTube…) de lire un `location.pathname` correct. Exemple :
-  `/explore?__cpo=aHR0cHM6Ly93d3cudGlrdG9rLmNvbQ` = `https://www.tiktok.com/explore`.
-- **`/proxy/<url complète>`** (schéma classique d'unblocker) — reste accepté en parallèle.
+## 1. Scramjet — `/~/sj/<controllerId>/<frameId>/<url>` (chemin par défaut)
 
-Les URL du HTML proxifié, les en-têtes `Location` et les requêtes `fetch`/`pushState` sont
-automatiquement réécrits dans le format `?__cpo=`. Les cookies des sites distants sont gérés
-côté serveur (cookie jar), les en-têtes d'identité du client (IP, `Forwarded`…) sont retirés
-et l'origine envoyée aux sites est celle du site cible. Les en-têtes bloquants
-(`X-Frame-Options`, `Content-Security-Policy`) sont retirés des réponses pour permettre
-l'affichage dans une `<iframe>`.
+Le navigateur installe un **Service Worker** à la racine du proxy. Ce worker
+intercepte chaque requête réseau émise par la page proxifiée — `fetch`, `XHR`,
+`WebSocket`, segments DASH/HLS passés à `MediaSource`, `importScripts`, workers —
+et la fait passer par la chaîne :
+
+```
+page  ->  Service Worker (Scramjet)
+      ->  transport epoxy (WASM, pile TLS dans le navigateur)
+      ->  WebSocket Wisp  (wss://<host>/wisp/)
+      ->  relais TCP (wisp-js côté serveur)
+      ->  site distant
+```
+
+L'interception a lieu au niveau requête, pas au niveau texte : les URL
+construites à l'exécution par le JavaScript du site sont prises en charge sans
+être devinées depuis le HTML. C'est la condition pour que les sites type
+YouTube et Twitch chargent leurs flux.
+
+La poignée de main TLS est faite par le WASM epoxy **dans le navigateur** : le
+site distant voit une session TLS normale, le serveur ne relaie que des octets
+TCP et ne réécrit aucun en-tête.
+
+Le préfixe `/~/sj/<controllerId>/<frameId>/` est généré à l'exécution par le
+`Controller` côté page. Le serveur ne le connaît pas et n'a donc rien à y
+servir : une requête qui l'atteint signifie que le Service Worker ne contrôle
+pas la page, et elle est redirigée vers `/`.
+
+## 2. unblocker — `/<chemin>?__cpo=<base64url(origin)>` et `/proxy/<url>`
+
+Réécriture de texte côté serveur (HTML, en-têtes `Location`, `srcset`, JS
+inline). Conservé pour les pages statiques et les liens déjà partagés. Les
+cookies des sites distants sont tenus côté serveur (cookie jar en mémoire), les
+en-têtes d'identité du client (IP, `Forwarded`…) sont retirés et l'origine
+envoyée aux sites est celle du site cible. Les en-têtes `X-Frame-Options` et
+`Content-Security-Policy` sont retirés des réponses pour permettre l'affichage
+dans une `<iframe>`.
+
+Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 
 ## Structure du projet
 
 ```
 .
-├── package.json              # dépendances (express, cors, unblocker) + script "start"
-├── server.js                 # backend Express + middleware unblocker + schéma __cpo
+├── package.json              # dépendances + script "start"
+├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo
 ├── public/
-│   ├── index.html            # interface (HTML/CSS/JS pur)
-│   └── unblocker-client.js   # script client patché (servi par server.js)
+│   ├── index.html            # interface
+│   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
+│   ├── sw.js                 # Service Worker (servi à la racine, scope /)
+│   └── unblocker-client.js   # script client patché du chemin unblocker
 ├── .gitignore
 └── README.md
 ```
+
+Les bundles navigateur ne sont pas dans le dépôt : `server.js` les sert
+directement depuis `node_modules`.
+
+| Route | Source |
+|---|---|
+| `/scramjet/*` | `@mercuryworkshop/scramjet/path` → `scramjetPath` |
+| `/controller/*` | `@mercuryworkshop/scramjet-controller/path` → `controllerPath` |
+| `/epoxy/*` | `@mercuryworkshop/epoxy-transport` → `dist/` |
+
+## Routes servies
+
+| Route | Rôle |
+|---|---|
+| `/` | interface |
+| `/~/sj/<controllerId>/<frameId>/<url>` | pages proxifiées (servies par le Service Worker) |
+| `/sw.js` | Service Worker, `Cache-Control: no-store` |
+| `/scramjet/*`, `/controller/*`, `/epoxy/*` | bundles navigateur depuis `node_modules` |
+| `wss://<host>/wisp/` | relais TCP Wisp (upgrade WebSocket) |
+| `/proxy/<url>`, `/<chemin>?__cpo=…` | chemin unblocker |
+| `/health` | `{"status":"ok"}` |
+
+## Versions épinglées — ne pas mettre à jour à l'aveugle
+
+`@mercuryworkshop/scramjet`, `@mercuryworkshop/scramjet-controller` et
+`@mercuryworkshop/epoxy-transport` forment un jeu assorti et sont épinglés sans
+accent circonflexe.
+
+Point important : **epoxy 3.x est requis ici**, alors que la version 2.x serait
+requise avec `bare-mux`. Les deux lignes implémentent des interfaces
+différentes :
+
+| | interface | compagnon |
+|---|---|---|
+| `epoxy-transport` 2.x (tag npm `legacy`) | `BareTransport` de `bare-mux`, `headers` = objet | Ultraviolet |
+| `epoxy-transport` 3.x | `ProxyTransport` de `proxy-transports`, `headers` itérable | Scramjet |
+
+Prendre la mauvaise fait échouer chaque requête sur
+`TypeError: headers is not iterable`, visible côté navigateur uniquement comme
+une page d'erreur, sans aucune connexion dans les logs `/wisp/`.
+
+`@titaniumnetwork-dev/ultraviolet` et `@mercuryworkshop/bare-mux` ont été
+retirés du projet : voir « Historique » plus bas.
 
 ## Test en local
 
@@ -40,27 +113,27 @@ npm install
 npm start
 ```
 
-Ouvrez ensuite [http://localhost:3000](http://localhost:3000) :
+Ouvrez [http://localhost:3000](http://localhost:3000). `http://localhost` est un
+contexte sécurisé : le Service Worker s'enregistre. Sur toute autre machine ou
+nom d'hôte, **HTTPS est obligatoire**, sinon l'enregistrement échoue et le
+bandeau rouge de l'interface l'indique.
 
-- l'interface s'affiche sur la route `/`
-- saisissez une URL (ex: `exemple.com` — `https://` est ajouté automatiquement)
-- la page est chargée au format `http://localhost:3000/<chemin>?__cpo=<origin encodée>`
-
-Vérification rapide du serveur :
+Vérification du serveur :
 
 ```bash
 curl http://localhost:3000/health
 # {"status":"ok"}
 ```
 
-Tester les deux schémas depuis le terminal :
+Vérification que les bundles sont bien exposés :
 
 ```bash
-# schéma classique
-curl -I http://localhost:3000/proxy/https://example.com
-
-# schéma path-based (format CroxyProxy)
-curl -I "http://localhost:3000/explore?__cpo=$(printf 'https://www.tiktok.com' | base64 | tr '+/' '-_' | tr -d '=')"
+curl -I http://localhost:3000/scramjet/scramjet.js
+curl -I http://localhost:3000/scramjet/scramjet.wasm   # Content-Type: application/wasm
+curl -I http://localhost:3000/controller/controller.api.js
+curl -I http://localhost:3000/controller/controller.sw.js
+curl -I http://localhost:3000/epoxy/index.mjs
+curl -I http://localhost:3000/sw.js
 ```
 
 ## Déploiement sur Render.com
@@ -86,34 +159,109 @@ curl -I "http://localhost:3000/explore?__cpo=$(printf 'https://www.tiktok.com' |
    | Start Command    | `npm start`     |
    | Instance Type    | Free (ou plus)  |
 
-4. **Create Web Service** : Render injecte automatiquement la variable `PORT`
-   (`process.env.PORT || 3000` dans `server.js` gère l'écoute).
+4. **Create Web Service** : Render injecte `PORT`
+   (`process.env.PORT || 3000` dans `server.js` gère l'écoute) et termine le TLS
+   à la frontière, donc le service est servi en HTTPS — requis par le Service
+   Worker.
 
-5. Une fois déployé, votre interface est accessible sur
-   `https://<nom-du-service>.onrender.com` et la route de santé sur
-   `https://<nom-du-service>.onrender.com/health`.
+Render laisse passer l'upgrade WebSocket de `/wisp/` sans configuration
+supplémentaire.
 
-### Frontend hébergé ailleurs (optionnel)
+Un fichier `.claude/launch.json` est présent pour démarrer le serveur depuis
+l'IDE (`node server.js`, port 3000) ; il n'a aucun effet sur le déploiement.
 
-Si l'interface n'est pas servie par le même serveur que le proxy, renseignez la variable en
-haut de `public/index.html` :
+### Frontend hébergé ailleurs
 
-```js
-const BACKEND_URL = "https://mon-proxy.onrender.com"; // "" = même serveur
-```
+Ce n'est pas possible. Un Service Worker ne peut contrôler que des URL de **sa
+propre origine** : l'interface, `/sw.js`, les bundles et le préfixe `/~/sj/`
+doivent être servis par le même hôte.
 
-## Notes
+## État vérifié
 
-- **Configuration** : le préfixe du proxy est défini dans `server.js`
-  (`prefix: "/proxy/"`), le paramètre d'origine s'appelle `__cpo`.
-- **Cookies** : tenus côté serveur par site distant (cookie jar en mémoire, non persistant
-  entre les redémarrages du service).
-- **Limites connues** :
-  - la réputation de l'IP du serveur compte : les IPs de datacenter (Render) peuvent
-    déclencher occasionnellement les protections anti-robot de Google/YouTube ;
-  - les connexions (OAuth Google, Twitch…) restent difficilement possibles via un proxy
-    (domaines de redirection différents) ;
-  - les Service Workers et Web Workers des sites lourds échouent volontairement ou sont
-    partiellement supportés.
-- **Licence** : la dépendance `unblocker` est sous licence AGPL-3.0 — le projet qui la
-  incorpore et est servi publiquement reste concerné par cette licence.
+Vérifié en local sur `http://localhost:3000` (Node v24.20.0), comparé à la même
+page chargée en direct dans le même navigateur :
+
+| | direct | via le proxy |
+|---|---|---|
+| règles CSS, plus grosse feuille (`ytmainappweb`) | 19 778 | **19 778** |
+| `getComputedStyle(ytd-masthead).height` | `56px` | **`56px`** |
+| `getComputedStyle(ytd-app).display` | `block` | **`block`** |
+| feuilles bloquées | — | 0 |
+
+Également vérifié :
+
+- le Service Worker `/sw.js` s'enregistre à l'état `activated` sur le scope
+  `/`, et la page est contrôlée ;
+- `$scramjet` et `$scramjetController` (`Controller`, `Frame`, `config`,
+  `versionInfo`) sont présents ;
+- `https://www.youtube.com/` s'affiche entièrement mis en forme dans l'iframe ;
+- `https://www.twitch.tv/` s'affiche entièrement mis en forme (586 Ko de HTML,
+  1 784 règles CSS, thème clair appliqué) ;
+- le relais Wisp ouvre de vraies connexions TCP sortantes, y compris vers les
+  hôtes de segments `rr*.googlevideo.com` construits à l'exécution par le
+  lecteur ;
+- `wisp-js` refuse les cibles en boucle locale et sur plages privées (code de
+  fermeture 72), protection SSRF active par défaut.
+
+Non vérifié : la lecture vidéo jusqu'au bout. Les connexions vers
+`*.googlevideo.com` partent mais se terminent en `ECONNRESET` sur la machine de
+test, dont le réseau est filtré. À confirmer sur le déploiement Render.
+
+## Historique : pourquoi Ultraviolet a été retiré
+
+La version précédente utilisait `@titaniumnetwork-dev/ultraviolet` +
+`@mercuryworkshop/bare-mux`. YouTube se chargeait et son JavaScript tournait,
+mais la page s'affichait en HTML nu : `<select>` déplié, `<input type="file">`
+visible, logo géant.
+
+Mesuré à l'époque, page proxifiée contre témoin direct :
+
+| | direct | via Ultraviolet |
+|---|---|---|
+| octets reçus pour `ytmainappweb.base_module` | 3 223 422 | 3 223 422 |
+| règles dans le CSSOM, plus grosse feuille | 19 778 | 3 499 |
+| `getComputedStyle(ytd-masthead).height` | `56px` | `auto` |
+
+Écarté par la mesure : le transport (octets complets au bit près), le
+réécriveur CSS d'Ultraviolet (`uv.rewriteCSS()` appelé à la main sur ces 3,2 Mo
+rendait 19 778 règles sans erreur), une course au chargement (3 499 règles à
+chaque rechargement, trois essais sur trois), et le Shadow DOM (YouTube tourne
+sous ShadyDOM en direct comme à travers le proxy). Restait la livraison de la
+réponse CSS par le Service Worker d'Ultraviolet, qui coupait cette feuille de
+façon déterministe.
+
+Ultraviolet est par ailleurs déprécié sur npm au profit de Scramjet. Le passage
+à Scramjet ramène le compte de règles à l'identique du témoin direct.
+
+Un second défaut a été corrigé au passage et reste valable : epoxy négociait
+Wisp **v1**, sans contrôle de flux. Sous la centaine de requêtes parallèles de
+YouTube, le serveur jetait des flux
+(`received a DATA packet for a stream which doesn't exist`) et des ressources
+revenaient en 500.
+
+## Limites connues
+
+- **DRM** : les flux protégés par Widevine/EME (Netflix, certaines vidéos
+  YouTube) ne jouent pas à travers un proxy — la licence est liée à l'origine
+  réelle. Ce n'est pas contournable côté serveur.
+- **Réputation de l'IP** : les IPs de datacenter (Render) déclenchent les
+  protections anti-robot de Google. Attendez-vous à des captchas sur les
+  connexions de compte.
+- **`/wisp/` est un relais TCP brut** ouvert à qui connaît l'URL du service.
+  Le trafic sortant est imputé à votre compte Render.
+- **Cookies du chemin unblocker** : en mémoire, non persistants entre les
+  redémarrages du service.
+- **Licences**, relevées dans les `package.json` installés :
+
+  | paquet | version | licence |
+  |---|---|---|
+  | `@mercuryworkshop/scramjet` | 2.1.0 | AGPL-3.0-only |
+  | `@mercuryworkshop/scramjet-controller` | 0.1.0 | AGPL-3.0-only |
+  | `@mercuryworkshop/epoxy-transport` | 3.0.2 | AGPL-3.0-only |
+  | `unblocker` | 2.3.1 | AGPL-3.0 |
+  | `@mercuryworkshop/wisp-js` | 0.5.4 | LGPL-3.0-or-later |
+  | `express` | 4.22.3 | MIT |
+  | `cors` | 2.8.6 | MIT |
+
+  Un service AGPL servi publiquement oblige à proposer le code source
+  correspondant à ses utilisateurs, modifications comprises.

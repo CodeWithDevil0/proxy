@@ -3,6 +3,23 @@ const express = require("express");
 const cors = require("cors");
 const { Transform } = require("stream");
 const Unblocker = require("unblocker");
+const { scramjetPath } = require("@mercuryworkshop/scramjet/path");
+const { controllerPath } = require("@mercuryworkshop/scramjet-controller/path");
+const { server: wisp } = require("@mercuryworkshop/wisp-js/server");
+
+// dist/ du transport. On ne peut pas se contenter de
+// path.dirname(require.resolve(pkg)) : certains paquets déclarent une condition
+// d'export "node" qui renvoie lib/index.cjs, pas dist/. On remonte donc à la
+// racine du paquet depuis le point d'entrée résolu, puis on descend dans dist/.
+function packageDistDir(pkg) {
+  const entry = require.resolve(pkg);
+  const marker = path.sep + pkg.split("/").join(path.sep) + path.sep;
+  const at = entry.lastIndexOf(marker);
+  const root = at === -1 ? path.dirname(entry) : entry.slice(0, at + marker.length);
+  return path.join(root, "dist");
+}
+
+const epoxyPath = packageDistDir("@mercuryworkshop/epoxy-transport");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -14,18 +31,40 @@ const PORT = process.env.PORT || 3000;
 app.set("trust proxy", true);
 
 // ============================================================================
-// Schéma d'URL "type CroxyProxy" :
-//   /<chemin réel du site>?__cpo=<base64url(origin)>
-// Exemple : /explore?__cpo=aHR0cHM6Ly93d3cudGlrdG9rLmNvbQ
-//           = https://www.tiktok.com/explore
-// L'URL dans la barre d'adresse garde le vrai chemin du site → les SPA
-// (TikTok, Twitch, YouTube) lisent un location.pathname correct.
-// Le schéma classique /proxy/<url complète> reste accepté en parallèle.
+// Deux chemins de proxy cohabitent :
+//
+// 1. /~/sj/<controllerId>/<frameId>/<url>  — Scramjet.
+//    Le Service Worker du navigateur intercepte chaque requête de la page
+//    (fetch, XHR, WebSocket, segments MediaSource, workers) et la fait passer
+//    par le transport epoxy -> WebSocket Wisp -> relais TCP ici.
+//    C'est le seul des deux qui tient les sites qui fabriquent leurs URL à
+//    l'exécution (YouTube, Twitch) : rien n'est deviné depuis le HTML.
+//    Le préfixe est généré à l'exécution par le Controller côté page ; le
+//    serveur n'a qu'à servir les bundles et à ne pas marcher sur le préfixe.
+//
+// 2. /<chemin>?__cpo=<base64url(origin)> et /proxy/<url>  — unblocker.
+//    Réécriture de texte côté serveur. Conservé pour les pages statiques et
+//    les liens déjà partagés ; incapable de suivre les URL dynamiques.
 // ============================================================================
 
 const CPO = "__cpo";
 const CPA = "__cpa";
 const HTML_TYPES = ["text/html", "application/xml+xhtml", "application/xhtml+xml"];
+
+// Chemins qui appartiennent au serveur ou à Scramjet : jamais réécrits vers
+// un site distant par le middleware path-based.
+const RESERVED_PREFIXES = ["/~/sj/", "/scramjet/", "/controller/", "/epoxy/", "/wisp"];
+const RESERVED_EXACT = ["/sw.js", "/proxy-client.js", "/health", "/favicon.ico"];
+
+function isReservedPath(pathname) {
+  for (let i = 0; i < RESERVED_PREFIXES.length; i++) {
+    if (pathname.indexOf(RESERVED_PREFIXES[i]) === 0) return true;
+  }
+  for (let i = 0; i < RESERVED_EXACT.length; i++) {
+    if (pathname === RESERVED_EXACT[i]) return true;
+  }
+  return false;
+}
 
 function encodeCpo(origin) {
   return Buffer.from(origin, "utf8")
@@ -72,6 +111,8 @@ function proxyByPath(req, res, next) {
     return next();
   }
 
+  if (isReservedPath(u.pathname)) return next(); // Scramjet / assets / santé
+
   const cpo = u.searchParams.get(CPO) || u.searchParams.get(CPA);
 
   if (cpo) {
@@ -101,7 +142,7 @@ function proxyByPath(req, res, next) {
   // on rejoue la requête sur le bon site (redirection 307 → garde le bon chemin
   // dans la barre d'adresse pour les navigations).
   const ref = req.headers.referer;
-  if (!ref || req.url === "/health") return next();
+  if (!ref) return next();
   let ru;
   try {
     ru = new URL(ref);
@@ -116,6 +157,7 @@ function proxyByPath(req, res, next) {
   }
   if (ru.hostname !== ourHost) return next(); // referer externe → hors sujet
   if (ru.pathname.indexOf("/proxy/") === 0) return next(); // géré par unblocker
+  if (isReservedPath(ru.pathname)) return next(); // page Scramjet → son SW décide
   const refCpo = ru.searchParams.get(CPO);
   if (!refCpo) return next(); // page UI (pas de __cpo)
   const origin = decodeCpo(refCpo);
@@ -345,7 +387,7 @@ function rewriteLocationHeader(data) {
 // path-based /chemin?__cpo=... (links, scripts, srcset, JS inline, CSS inline).
 // Le schéma path-based est celui qui garde le vrai chemin du site dans l'URL.
 function convertHtmlChunk(s, base) {
-  // srcset : URLs séparées par des virgules (la2e URL d'un srcset n'est pas
+  // srcset : URLs séparées par des virgules (la 2e URL d'un srcset n'est pas
   // réécrite par unblocker → fuite directe vers le site distant, on la reprend)
   s = s.replace(/(srcset\s*=\s*)(["'])([^"']*)\2/gi, (m, pre, q, val) => {
     const items = val.split(",").map((item) => {
@@ -428,7 +470,32 @@ const unblocker = new Unblocker({
 
 app.use(cors());
 
-// Script client patché (bugs d'unblocker corrigés : fixUrl sur non-strings,
+// ---------------------------------------------------------------------------
+// Ressources Scramjet / controller / epoxy
+// ---------------------------------------------------------------------------
+
+function staticHeaders(res, filePath) {
+  if (/\.mjs$/.test(filePath)) {
+    res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+  } else if (/\.wasm$/.test(filePath)) {
+    res.setHeader("Content-Type", "application/wasm");
+  }
+}
+
+app.use("/scramjet", express.static(scramjetPath, { setHeaders: staticHeaders }));
+app.use("/controller", express.static(controllerPath, { setHeaders: staticHeaders }));
+app.use("/epoxy", express.static(epoxyPath, { setHeaders: staticHeaders }));
+
+// Le Service Worker est servi à la racine : son scope est "/", qui couvre le
+// préfixe des frames (/~/sj/...). Pas d'en-tête Service-Worker-Allowed requis.
+// Jamais mis en cache : un worker périmé casse toute navigation.
+app.get("/sw.js", (req, res) => {
+  res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.sendFile(path.join(__dirname, "public", "sw.js"));
+});
+
+// Script client patché d'unblocker (bugs corrigés : fixUrl sur non-strings,
 // Request.url en lecture seule) — doit être servi AVANT le middleware unblocker,
 // qui répond sinon avec le fichier non patché du paquet.
 app.get("/proxy/client/unblocker-client.js", (req, res) => {
@@ -437,23 +504,45 @@ app.get("/proxy/client/unblocker-client.js", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "unblocker-client.js"));
 });
 
-// Schéma path-based (__cpo) + récupération des requêtes sans __cpo
-app.use(proxyByPath);
-
-// Doit être l'un des premiers app.use() : unblocker intercepte /proxy/<url>
-app.use(unblocker);
-
 // Route de santé pour Render / monitors
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
+// /~/sj/... n'atteint le serveur que si le Service Worker ne contrôle pas la
+// page : l'identifiant de frame est généré à l'exécution et n'existe que dans
+// le worker. Rien à servir ici, on renvoie l'utilisateur à l'interface.
+app.get(/^\/~\/sj\//, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.redirect(302, "/");
+});
+
+// Schéma path-based (__cpo) + récupération des requêtes sans __cpo
+app.use(proxyByPath);
+
+// unblocker intercepte /proxy/<url>
+app.use(unblocker);
+
 // Frontend statique (public/index.html) sur la route principale
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "public"), { setHeaders: staticHeaders }));
 
 const server = app.listen(PORT, () => {
   console.log(`Proxy server listening on http://localhost:${PORT}`);
+  console.log(`  Scramjet     : /~/sj/<id>/<id>/<url>  (Service Worker + Wisp)`);
+  console.log(`  Wisp         : ws(s)://<host>/wisp/`);
+  console.log(`  unblocker    : /proxy/<url> et /<chemin>?__cpo=<origin>`);
 });
 
-// Permet à unblocker de proxifier les WebSockets
-server.on("upgrade", unblocker.onUpgrade);
+// /wisp/ = relais TCP brut ouvert à qui connaît l'URL du service ; si le lien
+// circule, le trafic sortant est facturé et imputé à votre compte Render.
+server.on("upgrade", (req, socket, head) => {
+  let pathname = "/";
+  try {
+    pathname = new URL(req.url, "http://localhost").pathname;
+  } catch (e) {}
+  if (pathname === "/wisp" || pathname.indexOf("/wisp/") === 0) {
+    wisp.routeRequest(req, socket, head);
+    return;
+  }
+  unblocker.onUpgrade(req, socket, head);
+});

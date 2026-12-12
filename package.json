@@ -1,7 +1,7 @@
 {
   "name": "anon-proxy",
-  "version": "1.0.0",
-  "description": "Serveur proxy web anonyme avec interface moderne, prêt pour Render.com",
+  "version": "3.0.0",
+  "description": "Serveur proxy web anonyme (Scramjet + Service Worker + tunnel Wisp), prêt pour Render.com",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -10,6 +10,10 @@
     "node": ">=18"
   },
   "dependencies": {
+    "@mercuryworkshop/epoxy-transport": "3.0.2",
+    "@mercuryworkshop/scramjet": "2.1.0",
+    "@mercuryworkshop/scramjet-controller": "0.1.0",
+    "@mercuryworkshop/wisp-js": "0.5.4",
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "unblocker": "^2.3.1"
