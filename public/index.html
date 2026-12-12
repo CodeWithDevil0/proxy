@@ -303,9 +303,30 @@
       return url;
     }
 
+    // URL proxifiée au format "type CroxyProxy" :
+    //   /<chemin réel>?__cpo=<base64url(origin)>
+    // L'URL garde le vrai chemin du site → les SPA (TikTok, Twitch…)
+    // voient un location.pathname correct.
     function buildProxyUrl(target) {
       const base = (BACKEND_URL || "").replace(/\/+$/, "");
-      return base + "/proxy/" + target;
+      const u = new URL(target);
+      const cpo = btoa(u.origin)
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+      let search = (u.search || "").replace(/^\?/, "");
+      search = search
+        .split("&")
+        .filter((p) => p && !p.startsWith("__cpo=") && !p.startsWith("__cpa="))
+        .join("&");
+      return (
+        base +
+        (u.pathname || "/") +
+        (search ? "?" + search + "&" : "?") +
+        "__cpo=" +
+        cpo +
+        (u.hash || "")
+      );
     }
 
     function setLoading(active) {

@@ -3,19 +3,30 @@
 Serveur proxy web anonyme (style CroxyProxy) en Node.js, avec interface frontend moderne.
 Prêt à être déployé sur **Render.com**.
 
-Le serveur expose un préfixe `/proxy/` qui reécrit les URL, CSS, JS, cookies et sessions des
-pages distantes, et masque les informations du client (IP, en-têtes d'identité) auprès des sites
-visités. Les en-têtes bloquants (`X-Frame-Options`, `Content-Security-Policy`) sont retirés des
-réponses pour permettre l'affichage dans une `<iframe>`.
+Le serveur expose deux schémas d'URL pour les pages distantes :
+
+- **`/<chemin réel>?__cpo=<base64url(origin)>`** (format CroxyProxy, utilisé par
+  l'interface) — l'URL du navigateur garde le vrai chemin du site, ce qui permet aux SPA
+  (TikTok, Twitch, YouTube…) de lire un `location.pathname` correct. Exemple :
+  `/explore?__cpo=aHR0cHM6Ly93d3cudGlrdG9rLmNvbQ` = `https://www.tiktok.com/explore`.
+- **`/proxy/<url complète>`** (schéma classique d'unblocker) — reste accepté en parallèle.
+
+Les URL du HTML proxifié, les en-têtes `Location` et les requêtes `fetch`/`pushState` sont
+automatiquement réécrits dans le format `?__cpo=`. Les cookies des sites distants sont gérés
+côté serveur (cookie jar), les en-têtes d'identité du client (IP, `Forwarded`…) sont retirés
+et l'origine envoyée aux sites est celle du site cible. Les en-têtes bloquants
+(`X-Frame-Options`, `Content-Security-Policy`) sont retirés des réponses pour permettre
+l'affichage dans une `<iframe>`.
 
 ## Structure du projet
 
 ```
 .
-├── package.json        # dépendances (express, cors, unblocker) + script "start"
-├── server.js           # backend Express + middleware unblocker
+├── package.json              # dépendances (express, cors, unblocker) + script "start"
+├── server.js                 # backend Express + middleware unblocker + schéma __cpo
 ├── public/
-│   └── index.html      # interface (HTML/CSS/JS pur)
+│   ├── index.html            # interface (HTML/CSS/JS pur)
+│   └── unblocker-client.js   # script client patché (servi par server.js)
 ├── .gitignore
 └── README.md
 ```
@@ -33,7 +44,7 @@ Ouvrez ensuite [http://localhost:3000](http://localhost:3000) :
 
 - l'interface s'affiche sur la route `/`
 - saisissez une URL (ex: `exemple.com` — `https://` est ajouté automatiquement)
-- la page est chargée via `http://localhost:3000/proxy/https://exemple.com`
+- la page est chargée au format `http://localhost:3000/<chemin>?__cpo=<origin encodée>`
 
 Vérification rapide du serveur :
 
@@ -42,10 +53,14 @@ curl http://localhost:3000/health
 # {"status":"ok"}
 ```
 
-Tester le proxy depuis le terminal :
+Tester les deux schémas depuis le terminal :
 
 ```bash
+# schéma classique
 curl -I http://localhost:3000/proxy/https://example.com
+
+# schéma path-based (format CroxyProxy)
+curl -I "http://localhost:3000/explore?__cpo=$(printf 'https://www.tiktok.com' | base64 | tr '+/' '-_' | tr -d '=')"
 ```
 
 ## Déploiement sur Render.com
@@ -90,9 +105,15 @@ const BACKEND_URL = "https://mon-proxy.onrender.com"; // "" = même serveur
 ## Notes
 
 - **Configuration** : le préfixe du proxy est défini dans `server.js`
-  (`prefix: "/proxy/"`).
-- **Limites connues d'`unblocker`** : les sites très complexes (Google, YouTube, Discord,
-  Instagram…) ne fonctionnent pas correctement hors de la boîte ; les sites standards
-  (articles, docs, formulaires, AJAX courant) passent bien.
+  (`prefix: "/proxy/"`), le paramètre d'origine s'appelle `__cpo`.
+- **Cookies** : tenus côté serveur par site distant (cookie jar en mémoire, non persistant
+  entre les redémarrages du service).
+- **Limites connues** :
+  - la réputation de l'IP du serveur compte : les IPs de datacenter (Render) peuvent
+    déclencher occasionnellement les protections anti-robot de Google/YouTube ;
+  - les connexions (OAuth Google, Twitch…) restent difficilement possibles via un proxy
+    (domaines de redirection différents) ;
+  - les Service Workers et Web Workers des sites lourds échouent volontairement ou sont
+    partiellement supportés.
 - **Licence** : la dépendance `unblocker` est sous licence AGPL-3.0 — le projet qui la
   incorpore et est servi publiquement reste concerné par cette licence.

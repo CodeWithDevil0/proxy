@@ -7,6 +7,39 @@
   //  1. fixUrl accepte les non-strings (URL, etc.) — crash "urlStr.substr is not a function"
   //  2. initFetch ne mute plus resource.url (propriété en lecture seule) — crash
   //     "Cannot set property url of #<Request>"
+  //  3. mode "path-based" (type CroxyProxy) : /chemin?__cpo=<base64url(origin)>
+  //     → location.pathname reste le vrai chemin du site pour les SPA.
+
+  function stripCpo(search) {
+    var q = (search || "").replace(/^\?/, "");
+    if (!q) return "";
+    var parts = q.split("&").filter(function (p) {
+      return p && p.indexOf("__cpo=") !== 0 && p.indexOf("__cpa=") !== 0;
+    });
+    return parts.length ? "?" + parts.join("&") : "";
+  }
+
+  function encodeCpo(origin) {
+    var b = btoa(origin);
+    return b.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function isPathMode(loc) {
+    return (loc || location).search.indexOf("__cpo=") !== -1;
+  }
+
+  // URL distante → /chemin?query&__cpo=...
+  function toPathBased(url) {
+    var cpo = encodeCpo(url.origin);
+    var search = stripCpo(url.search).replace(/^\?/, "");
+    return (
+      url.pathname +
+      (search ? "?" + search + "&" : "?") +
+      "__cpo=" +
+      cpo +
+      (url.hash || "")
+    );
+  }
 
   function fixUrl(urlStr, config, location) {
     urlStr = String(urlStr); // PATCH 1 : tolerate URL objects / non-string values
@@ -42,6 +75,12 @@
       return urlStr;
     }
 
+    // Ne jamais laisser __cpo/__cpa partir vers le site distant
+    if (url.search.indexOf("__cpo=") !== -1 || url.search.indexOf("__cpa=") !== -1) {
+      var cleaned = stripCpo(url.search);
+      url.search = cleaned === "?" ? "" : cleaned;
+    }
+
     // sometimes websites are tricky and use the current host or hostname + a relative url
     // check hostname (ignoring port)
     if (url.hostname === location.hostname) {
@@ -52,6 +91,8 @@
       url.protocol = currentRemoteUrl.protocol;
       // todo: handle websocket protocols
     }
+    // Mode path-based : on garde le vrai chemin du site dans l'URL du navigateur
+    if (isPathMode(location)) return toPathBased(url);
     return config.prefix + url.href;
   }
 
@@ -229,6 +270,11 @@
       if (url) {
         url = fixUrl(url, config, location);
         config.url = new URL(url, config.url);
+        // config.url sert de base de résolution : il ne doit pas contenir __cpo
+        if (config.url.search.indexOf("__cpo=") !== -1) {
+          var cleanedBase = stripCpo(config.url.search);
+          config.url.search = cleanedBase === "?" ? "" : cleanedBase;
+        }
         return _pushState.call(history, state, title, url);
       }
     };
@@ -239,6 +285,11 @@
       if (url) {
         url = fixUrl(url, config, location);
         config.url = new URL(url, config.url);
+        // config.url sert de base de résolution : il ne doit pas contenir __cpo
+        if (config.url.search.indexOf("__cpo=") !== -1) {
+          var cleanedBase = stripCpo(config.url.search);
+          config.url.search = cleanedBase === "?" ? "" : cleanedBase;
+        }
         return _replaceState.call(history, state, title, url);
       }
     };
