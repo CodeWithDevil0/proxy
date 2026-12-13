@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0a0b" />
   <title>aproxy — Proxy web gratuit, rapide et chiffré</title>
   <meta name="description" content="aproxy est un proxy web gratuit et sans inscription : ouvrez n'importe quel site depuis nos serveurs, sans exposer votre adresse IP. Compatible YouTube, Twitch et Wikipédia." />
   <link rel="icon" href="/_site/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/_site/site.css" />
+  <script>document.documentElement.classList.add("js");</script>
+  <script src="/_site/motion.js" defer></script>
   <!--ADSENSE_HEAD-->
 </head>
 <body class="app">
@@ -41,45 +44,59 @@
   <main class="welcome" id="welcome">
 
     <section class="hero">
-      <div class="container">
-        <span class="badge"><span class="dot"></span>Gratuit · Sans inscription · Chiffré</span>
-        <h1>Naviguez librement, <span class="grad-text">sans montrer votre IP</span></h1>
-        <p class="lead">
+      <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="container hero-inner">
+        <span class="badge anim" style="--d:0"><span class="dot"></span>Gratuit · Sans inscription · Chiffré</span>
+        <h1 class="hero-title">
+          <span class="line"><span style="--d:1">Naviguez librement.</span></span>
+          <span class="line"><span class="accent" style="--d:2">Sans votre IP.</span></span>
+        </h1>
+        <p class="lead anim" style="--d:3">
           aproxy ouvre les sites à votre place depuis ses propres serveurs. Le site visité voit
-          notre adresse, pas la vôtre — et la connexion reste chiffrée de votre navigateur
-          jusqu'au site.
+          notre adresse, pas la vôtre — et la connexion reste chiffrée jusqu'au site.
         </p>
 
-        <form class="hero-form" id="heroForm" autocomplete="off">
+        <form class="hero-form anim" id="heroForm" autocomplete="off" style="--d:4">
           <input
             class="url-input"
             id="heroInput"
             type="text"
             inputmode="url"
             spellcheck="false"
-            placeholder="Entrez une adresse : wikipedia.org, youtube.com…"
+            placeholder="wikipedia.org, youtube.com…"
             aria-label="Adresse du site à ouvrir"
           />
-          <button class="btn btn-primary btn-lg" type="submit">Ouvrir le site</button>
+          <button class="btn btn-primary btn-lg" type="submit" data-magnetic>
+            Ouvrir
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+          </button>
         </form>
 
-        <div class="suggestions">
+        <div class="suggestions anim" style="--d:5">
           <button class="chip" data-url="https://www.youtube.com">youtube.com</button>
           <button class="chip" data-url="https://www.twitch.tv">twitch.tv</button>
           <button class="chip" data-url="https://fr.wikipedia.org">wikipedia.org</button>
           <button class="chip" data-url="https://github.com">github.com</button>
         </div>
-        <p class="hero-note">
+        <p class="hero-note anim" style="--d:6">
           En utilisant aproxy, vous acceptez les <a href="/conditions">conditions d'utilisation</a>.
         </p>
       </div>
+      <div class="scroll-hint" aria-hidden="true"><span></span></div>
     </section>
+
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>YouTube</span><span>Twitch</span><span>Wikipédia</span><span>GitHub</span><span>Actualités</span><span>Forums</span><span>Musique</span><span>Documentation</span>
+        <span>YouTube</span><span>Twitch</span><span>Wikipédia</span><span>GitHub</span><span>Actualités</span><span>Forums</span><span>Musique</span><span>Documentation</span>
+      </div>
+    </div>
 
     <section class="section" id="fonctionnalites">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">Pourquoi aproxy</span>
-          <h2>Un proxy moderne, pensé pour les sites d'aujourd'hui</h2>
+        <div class="section-head" data-reveal>
+          <span class="eyebrow"><b>01</b> Pourquoi aproxy</span>
+          <h2>Un proxy pensé pour le Web d'aujourd'hui.</h2>
           <p>
             La plupart des proxys web réécrivent le texte des pages et cassent dès qu'un site
             génère ses liens en JavaScript. aproxy intercepte les requêtes directement dans votre
@@ -87,7 +104,7 @@
           </p>
         </div>
 
-        <div class="grid">
+        <div class="grid" data-stagger>
           <article class="card">
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/></svg></div>
             <h3>Votre IP reste masquée</h3>
@@ -95,7 +112,7 @@
           </article>
           <article class="card">
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
-            <h3>Chiffrement de bout en bout</h3>
+            <h3>Chiffré de bout en bout</h3>
             <p>La connexion HTTPS est établie par votre navigateur. Nos serveurs relaient des données chiffrées qu'ils ne peuvent pas lire.</p>
           </article>
           <article class="card">
@@ -126,20 +143,23 @@
 
     <section class="section" id="comment">
       <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">Mode d'emploi</span>
-          <h2>Trois étapes, aucune configuration</h2>
+        <div class="section-head" data-reveal>
+          <span class="eyebrow"><b>02</b> Mode d'emploi</span>
+          <h2>Trois étapes. Zéro configuration.</h2>
         </div>
-        <div class="steps">
+        <div class="steps" data-reveal="line" data-stagger>
           <div class="step">
+            <span class="num">01</span>
             <h3>Entrez une adresse</h3>
-            <p>Tapez le nom d'un site (par exemple <em>wikipedia.org</em>) ou collez une adresse complète dans la barre.</p>
+            <p>Tapez le nom d'un site (par exemple <em>wikipedia.org</em>) ou collez une adresse complète.</p>
           </div>
           <div class="step">
+            <span class="num">02</span>
             <h3>aproxy ouvre le tunnel</h3>
             <p>Votre navigateur se connecte au site à travers nos serveurs. Le premier chargement prend quelques secondes.</p>
           </div>
           <div class="step">
+            <span class="num">03</span>
             <h3>Naviguez normalement</h3>
             <p>Les liens, les vidéos et les recherches restent dans le proxy. Le bouton Accueil vous ramène ici.</p>
           </div>
@@ -148,12 +168,13 @@
     </section>
 
     <section class="section" id="faq">
-      <div class="container">
-        <div class="section-head">
-          <span class="eyebrow">FAQ</span>
-          <h2>Questions fréquentes</h2>
+      <div class="container faq-layout">
+        <div class="section-head" data-reveal>
+          <span class="eyebrow"><b>03</b> FAQ</span>
+          <h2>Questions fréquentes.</h2>
+          <p>Tout ce qu'il faut savoir avant d'ouvrir votre premier site via aproxy.</p>
         </div>
-        <div class="faq">
+        <div class="faq" data-stagger>
           <details>
             <summary>Qu'est-ce qu'un proxy web ?</summary>
             <p>
@@ -235,15 +256,18 @@
 
     <section class="section">
       <div class="container">
-        <div class="cta">
-          <h2>Comprendre ce que les sites savent de vous</h2>
+        <div class="cta" data-reveal>
+          <h2>Ce que les sites savent de vous.</h2>
           <p>
             Adresse IP, cookies, empreinte du navigateur : notre guide explique simplement ce qui
             vous identifie en ligne et comment limiter le pistage au quotidien.
           </p>
           <div class="actions">
-            <a class="btn btn-primary btn-lg" href="/guide">Lire le guide</a>
-            <a class="btn btn-lg" href="/a-propos">En savoir plus sur aproxy</a>
+            <a class="btn btn-light btn-lg" href="/guide" data-magnetic>
+              Lire le guide
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+            </a>
+            <a class="btn btn-ghost-light btn-lg" href="/a-propos">À propos d'aproxy</a>
           </div>
         </div>
       </div>

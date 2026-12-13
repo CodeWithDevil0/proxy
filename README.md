@@ -61,7 +61,7 @@ Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 │   ├── mentions-legales.html # /mentions-legales
 │   └── partials/             # header.html, footer.html communs
 ├── public/
-│   ├── _site/                # site.css, favicon.svg
+│   ├── _site/                # site.css, motion.js, favicon.svg
 │   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
 │   ├── sw.js                 # Service Worker (servi à la racine, scope /)
 │   └── unblocker-client.js   # script client patché du chemin unblocker
@@ -84,7 +84,7 @@ directement depuis `node_modules`.
 |---|---|
 | `/` | interface + page d'accueil |
 | `/guide`, `/a-propos`, `/conditions`, `/confidentialite`, `/mentions-legales` | pages de contenu |
-| `/_site/*` | CSS et logo |
+| `/_site/*` | CSS, animations et logo |
 | `/robots.txt`, `/sitemap.xml` | robots exclut `/proxy/`, `/~/sj/`, `/wisp/` et les URL `__cpo`/`__cpa` |
 | `/~/sj/<controllerId>/<frameId>/<url>` | pages proxifiées (servies par le Service Worker) |
 | `/sw.js` | Service Worker, `Cache-Control: no-store` |
@@ -109,18 +109,6 @@ des pages de `views/` au moment de les servir (le bloc apparaît sur l'accueil e
 au milieu du guide). Une valeur mal formée est ignorée avec un avertissement
 dans les logs, et la ligne `AdSense :` du démarrage indique l'état.
 
-## Informations légales
-
-Les pages Conditions, Confidentialité, Mentions légales et À propos lisent ces
-variables. Tant qu'elles manquent, la page affiche « à compléter » en jaune et
-la ligne `Pages légales :` des logs les liste.
-
-| Variable | Exemple | Rôle |
-|---|---|---|
-| `SITE_OWNER` | `Prénom Nom` | éditeur et directeur de la publication |
-| `SITE_CONTACT` | `contact@aproxy.art` | adresse de contact (lien `mailto:`) |
-| `SITE_SOURCE_URL` | `https://github.com/<compte>/<depot>` | code source publié, exigé par l'AGPL ; ajoute aussi un lien dans le pied de page |
-
 - Les annonces ne sont posées que sur l'interface, **jamais injectées dans les
   pages proxifiées**.
 - Sans `ADSENSE_SLOT`, seul le script est chargé. Les annonces automatiques se
@@ -131,6 +119,45 @@ la ligne `Pages légales :` des logs les liste.
   **Confidentialité et messages**. Aucun code supplémentaire n'est requis.
 - La validation du site par AdSense dépend de leurs règles : le contenu
   éditorial (accueil, guide, FAQ) et les pages légales sont là pour ça.
+
+## Informations légales
+
+Les pages Conditions, Confidentialité, Mentions légales et À propos affichent
+ces valeurs. Les valeurs par défaut sont dans `server.js` (`DEFAULT_OWNER`,
+`DEFAULT_CONTACT`, `DEFAULT_SOURCE_URL`) ; une variable d'environnement les
+remplace. La ligne `Pages légales :` des logs indique ce qui est utilisé.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SITE_OWNER` | `Deuxvilles` | éditeur et directeur de la publication |
+| `SITE_CONTACT` | `contact@aproxy.art` | adresse de contact (lien `mailto:`) — doit réellement recevoir les e-mails |
+| `SITE_SOURCE_URL` | `https://github.com/CodeWithDevil0/proxy` | code source publié, exigé par l'AGPL — le dépôt doit être public |
+
+## Anti-veille (Render gratuit)
+
+L'offre gratuite de Render arrête le service après 15 minutes sans requête
+entrante. Au démarrage, `server.js` programme un appel à
+`$RENDER_EXTERNAL_URL/health` (variable fournie par Render) toutes les
+3 minutes ; la requête repasse par la frontière de Render et compte comme du
+trafic entrant. La ligne `Anti-veille :` des logs indique la cible.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `KEEPALIVE_URL` | `RENDER_EXTERNAL_URL` | adresse de base à appeler, par exemple `https://aproxy.art` |
+| `KEEPALIVE_INTERVAL_MIN` | `3` | intervalle en minutes, de 1 à 14 |
+| `KEEPALIVE` | — | `off` pour désactiver |
+
+En local, sans ces variables, rien n'est lancé. Un service gratuit allumé en
+continu consomme environ 744 heures par mois sur les 750 heures gratuites du
+compte Render.
+
+## Style et animations
+
+`public/_site/site.css` (thème noir et rouge) et `public/_site/motion.js`
+(apparitions au défilement, halo sur les cartes, boutons magnétiques, FAQ
+animée, barre de lecture). Chaque page ajoute la classe `js` dans `<head>` avant
+d'afficher quoi que ce soit, pour éviter un flash. Tout le mouvement est coupé
+si le système demande moins d'animations (`prefers-reduced-motion`).
 
 ## Versions épinglées — ne pas mettre à jour à l'aveugle
 

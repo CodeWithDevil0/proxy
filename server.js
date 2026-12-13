@@ -110,11 +110,17 @@ function adsenseSlot() {
 //   SITE_OWNER      = nom de l'éditeur (mentions légales, confidentialité)
 //   SITE_CONTACT    = adresse e-mail de contact
 //   SITE_SOURCE_URL = URL publique du code source (obligation AGPL)
-// Une valeur absente s'affiche « à compléter » sur la page, bien visible.
+// Les variables d'environnement remplacent les valeurs par défaut ci-dessous.
 // ---------------------------------------------------------------------------
-const SITE_OWNER = (process.env.SITE_OWNER || "").trim().slice(0, 120);
-const SITE_CONTACT = readEnvMatching("SITE_CONTACT", /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i);
-const SITE_SOURCE_URL = readEnvMatching("SITE_SOURCE_URL", /^https:\/\/[^\s<>"']+$/i);
+const DEFAULT_OWNER = "Deuxvilles";
+const DEFAULT_CONTACT = "contact@aproxy.art";
+const DEFAULT_SOURCE_URL = "https://github.com/CodeWithDevil0/proxy";
+
+const SITE_OWNER = ((process.env.SITE_OWNER || "").trim() || DEFAULT_OWNER).slice(0, 120);
+const SITE_CONTACT =
+  readEnvMatching("SITE_CONTACT", /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i) || DEFAULT_CONTACT;
+const SITE_SOURCE_URL =
+  readEnvMatching("SITE_SOURCE_URL", /^https:\/\/[^\s<>"']+$/i) || DEFAULT_SOURCE_URL;
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => {
@@ -179,6 +185,35 @@ function sendView(req, res, next) {
       res.send(html);
     })
     .catch(next);
+}
+
+// ---------------------------------------------------------------------------
+// Anti-veille Render : l'offre gratuite arrête le service après 15 min sans
+// requête entrante. Le serveur appelle sa propre URL publique à intervalle
+// régulier ; la requête repasse par la frontière de Render et compte comme du
+// trafic entrant.
+//   RENDER_EXTERNAL_URL    = fourni automatiquement par Render
+//   KEEPALIVE_URL          = autre adresse de base (optionnel)
+//   KEEPALIVE_INTERVAL_MIN = 1 à 14, défaut 3
+//   KEEPALIVE=off          = désactive
+// En local, sans ces variables, rien n'est lancé.
+// ---------------------------------------------------------------------------
+function startKeepAlive() {
+  if ((process.env.KEEPALIVE || "").trim().toLowerCase() === "off") return "désactivé (KEEPALIVE=off)";
+  const base = (process.env.KEEPALIVE_URL || process.env.RENDER_EXTERNAL_URL || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\/[^\s/]+/i.test(base)) return "inactif (pas de RENDER_EXTERNAL_URL)";
+  const wanted = Number(process.env.KEEPALIVE_INTERVAL_MIN);
+  const minutes = Number.isFinite(wanted) && wanted >= 1 && wanted <= 14 ? wanted : 3;
+  const target = base + "/health";
+  const ping = () => {
+    fetch(target, { headers: { "user-agent": "aproxy-keepalive" }, signal: AbortSignal.timeout(20000) })
+      .then((r) => {
+        if (!r.ok) console.warn(`keep-alive : ${target} → HTTP ${r.status}`);
+      })
+      .catch((e) => console.warn(`keep-alive : ${target} → ${e.message}`));
+  };
+  setInterval(ping, minutes * 60 * 1000).unref();
+  return `${target} toutes les ${minutes} min`;
 }
 
 // URL publique du site pour robots.txt et sitemap.xml ("trust proxy" donne https
@@ -797,12 +832,8 @@ const server = app.listen(PORT, () => {
   console.log(
     `  AdSense      : ${ADSENSE_CLIENT ? ADSENSE_CLIENT + (ADSENSE_SLOT ? " / bloc " + ADSENSE_SLOT : " (annonces auto)") : "désactivé"}`
   );
-  const missing = [
-    SITE_OWNER ? "" : "SITE_OWNER",
-    SITE_CONTACT ? "" : "SITE_CONTACT",
-    SITE_SOURCE_URL ? "" : "SITE_SOURCE_URL",
-  ].filter(Boolean);
-  console.log(`  Pages légales: ${missing.length ? "à compléter → " + missing.join(", ") : "complètes"}`);
+  console.log(`  Pages légales: ${SITE_OWNER} / ${SITE_CONTACT} / ${SITE_SOURCE_URL}`);
+  console.log(`  Anti-veille  : ${startKeepAlive()}`);
 });
 
 // /wisp/ = relais TCP brut ouvert à qui connaît l'URL du service ; si le lien
