@@ -124,14 +124,14 @@ dans les logs, et la ligne `AdSense :` du démarrage indique l'état.
 
 Les pages Conditions, Confidentialité, Mentions légales et À propos affichent
 ces valeurs. Les valeurs par défaut sont dans `server.js` (`DEFAULT_OWNER`,
-`DEFAULT_CONTACT`, `DEFAULT_SOURCE_URL`) ; une variable d'environnement les
+`DEFAULT_CONTACT`, `DEFAULT_SOURCE_URL` vide) ; une variable d'environnement les
 remplace. La ligne `Pages légales :` des logs indique ce qui est utilisé.
 
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `SITE_OWNER` | `Deuxvilles` | éditeur et directeur de la publication |
 | `SITE_CONTACT` | `contact@aproxy.art` | adresse de contact (lien `mailto:`) — doit réellement recevoir les e-mails |
-| `SITE_SOURCE_URL` | `https://github.com/CodeWithDevil0/proxy` | code source publié, exigé par l'AGPL — le dépôt doit être public |
+| `SITE_SOURCE_URL` | — | lien public vers le code source ; sans lui, les pages proposent le code « sur simple demande » à `SITE_CONTACT` et le pied de page n'a pas de lien |
 
 ## Anti-veille (Render gratuit)
 

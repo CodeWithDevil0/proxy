@@ -109,12 +109,13 @@ function adsenseSlot() {
 // de page, les balises AdSense et les informations légales.
 //   SITE_OWNER      = nom de l'éditeur (mentions légales, confidentialité)
 //   SITE_CONTACT    = adresse e-mail de contact
-//   SITE_SOURCE_URL = URL publique du code source (obligation AGPL)
+//   SITE_SOURCE_URL = URL publique du code source (optionnel ; sans elle, les
+//                     pages proposent le code source sur demande par e-mail)
 // Les variables d'environnement remplacent les valeurs par défaut ci-dessous.
 // ---------------------------------------------------------------------------
 const DEFAULT_OWNER = "Deuxvilles";
 const DEFAULT_CONTACT = "contact@aproxy.art";
-const DEFAULT_SOURCE_URL = "https://github.com/CodeWithDevil0/proxy";
+const DEFAULT_SOURCE_URL = "";
 
 const SITE_OWNER = ((process.env.SITE_OWNER || "").trim() || DEFAULT_OWNER).slice(0, 120);
 const SITE_CONTACT =
@@ -162,8 +163,8 @@ async function renderView(file) {
       ? `<a href="mailto:${escapeHtml(SITE_CONTACT)}">${escapeHtml(SITE_CONTACT)}</a>`
       : todo("SITE_CONTACT"),
     SITE_SOURCE: SITE_SOURCE_URL
-      ? `<a href="${escapeHtml(SITE_SOURCE_URL)}" rel="noopener">${escapeHtml(SITE_SOURCE_URL)}</a>`
-      : todo("SITE_SOURCE_URL"),
+      ? `ici : <a href="${escapeHtml(SITE_SOURCE_URL)}" rel="noopener">${escapeHtml(SITE_SOURCE_URL)}</a>`
+      : `gratuitement sur simple demande à <a href="mailto:${escapeHtml(SITE_CONTACT)}">${escapeHtml(SITE_CONTACT)}</a>`,
     FOOTER_SOURCE: SITE_SOURCE_URL
       ? `<a href="${escapeHtml(SITE_SOURCE_URL)}" rel="noopener">Code source</a>`
       : "",
@@ -832,7 +833,9 @@ const server = app.listen(PORT, () => {
   console.log(
     `  AdSense      : ${ADSENSE_CLIENT ? ADSENSE_CLIENT + (ADSENSE_SLOT ? " / bloc " + ADSENSE_SLOT : " (annonces auto)") : "désactivé"}`
   );
-  console.log(`  Pages légales: ${SITE_OWNER} / ${SITE_CONTACT} / ${SITE_SOURCE_URL}`);
+  console.log(
+    `  Pages légales: ${SITE_OWNER} / ${SITE_CONTACT} / source ${SITE_SOURCE_URL || "sur demande"}`
+  );
   console.log(`  Anti-veille  : ${startKeepAlive()}`);
 });
 
