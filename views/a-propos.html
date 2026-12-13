@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>À propos et contact — aproxy</title>
+  <meta name="description" content="Qui est derrière aproxy, comment fonctionne le service, comment il est financé et comment nous contacter." />
+  <link rel="icon" href="/_site/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/_site/site.css" />
+  <!--ADSENSE_HEAD-->
+</head>
+<body class="page">
+  <!--SITE_HEADER-->
+
+  <main class="container">
+    <section class="page-hero">
+      <span class="eyebrow">À propos</span>
+      <h1>Un proxy web simple, rapide et transparent</h1>
+      <p>
+        aproxy est un service indépendant qui permet d'ouvrir n'importe quel site sans exposer
+        son adresse IP, directement depuis le navigateur.
+      </p>
+    </section>
+
+    <article class="prose">
+      <h2>Pourquoi aproxy</h2>
+      <p>
+        Les proxys web existent depuis longtemps, mais la plupart ont été conçus pour un Web fait
+        de pages statiques. Ils réécrivent le texte des pages côté serveur et cassent dès qu'un
+        site construit ses adresses en JavaScript : vidéos qui ne se lancent pas, mise en page
+        absente, boutons sans effet. aproxy a été créé pour offrir une expérience proche de la
+        navigation directe sur les sites modernes, sans rien installer.
+      </p>
+
+      <h2>Comment ça fonctionne</h2>
+      <p>
+        Lorsque vous ouvrez aproxy, votre navigateur installe un petit programme local, appelé
+        <strong>Service Worker</strong>. Il intercepte chaque requête du site que vous consultez
+        — page, image, vidéo, appel d'API — et la fait passer par un tunnel vers nos serveurs.
+      </p>
+      <ol>
+        <li>Votre navigateur établit lui-même la connexion chiffrée (HTTPS) avec le site visité.</li>
+        <li>Ces données chiffrées voyagent dans un tunnel WebSocket jusqu'à nos serveurs.</li>
+        <li>Nos serveurs les transmettent au site, qui ne voit que notre adresse IP.</li>
+      </ol>
+      <p>
+        Comme le chiffrement est négocié dans votre navigateur, nos serveurs ne peuvent pas lire
+        le contenu des pages HTTPS que vous consultez : ils ne relaient que des octets chiffrés
+        vers le site demandé. Un mode de compatibilité plus ancien, basé sur la réécriture des
+        pages, reste disponible pour certains liens ; dans ce mode, les pages transitent en clair
+        par le serveur pour être adaptées.
+      </p>
+
+      <h2>Briques open source</h2>
+      <p>
+        aproxy s'appuie sur des projets libres reconnus : <strong>Scramjet</strong> pour
+        l'interception des requêtes, <strong>epoxy</strong> pour le chiffrement dans le
+        navigateur et <strong>Wisp</strong> pour le tunnel. Conformément à leur licence (AGPL),
+        le code source du service, modifications comprises, est disponible ici :
+        <!--SITE_SOURCE-->.
+      </p>
+
+      <h2>Financement</h2>
+      <p>
+        aproxy est gratuit et le restera. Les frais d'hébergement et de bande passante sont
+        couverts par de la publicité affichée sur les pages d'aproxy elles-mêmes, gérée par Google
+        AdSense. Aucune publicité n'est ajoutée aux sites que vous consultez via le proxy, et nous
+        ne vendons aucune donnée.
+      </p>
+
+      <h2>Limites connues</h2>
+      <ul>
+        <li>Les vidéos protégées par DRM (Netflix, Disney+…) ne peuvent pas être lues.</li>
+        <li>Certains sites affichent un captcha, car nos adresses IP sont partagées.</li>
+        <li>Le premier chargement peut prendre quelques secondes, le temps d'ouvrir le tunnel.</li>
+        <li>Un navigateur récent avec les Service Workers activés est nécessaire.</li>
+      </ul>
+
+      <h2 id="contact">Contact</h2>
+      <p>
+        Une question, un site qui ne fonctionne pas, un contenu à signaler ? Écrivez-nous :
+        <!--SITE_CONTACT-->. Nous répondons généralement sous quelques jours.
+      </p>
+      <p>
+        Pour toute demande relative à vos données personnelles, consultez la
+        <a href="/confidentialite">politique de confidentialité</a>.
+      </p>
+    </article>
+  </main>
+
+  <!--SITE_FOOTER-->
+</body>
+</html>

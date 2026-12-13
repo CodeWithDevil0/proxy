@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guide : protéger sa vie privée en ligne — aproxy</title>
+  <meta name="description" content="Adresse IP, cookies, empreinte du navigateur : ce que les sites savent de vous, ce qu'un proxy web change, et les bonnes pratiques pour limiter le pistage." />
+  <link rel="icon" href="/_site/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/_site/site.css" />
+  <!--ADSENSE_HEAD-->
+</head>
+<body class="page">
+  <!--SITE_HEADER-->
+
+  <main class="container">
+    <section class="page-hero">
+      <span class="eyebrow">Guide</span>
+      <h1>Protéger sa vie privée en ligne</h1>
+      <p>
+        Ce que les sites apprennent sur vous à chaque visite, ce qu'un proxy web change
+        réellement, et les gestes simples qui réduisent le pistage au quotidien.
+      </p>
+      <p class="meta">Temps de lecture : 8 minutes</p>
+    </section>
+
+    <article class="prose">
+      <nav class="toc" aria-label="Sommaire">
+        <strong>Sommaire</strong>
+        <ol>
+          <li><a href="#traces">Ce que les sites savent de vous</a></li>
+          <li><a href="#proxy">Ce qu'un proxy web change… et ne change pas</a></li>
+          <li><a href="#comparatif">Proxy web, VPN ou Tor ?</a></li>
+          <li><a href="#pratiques">Dix bonnes pratiques</a></li>
+          <li><a href="#limites">Quand éviter un proxy</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="traces">1. Ce que les sites savent de vous</h2>
+      <p>
+        Chaque fois que vous ouvrez une page, votre navigateur envoie au site une série
+        d'informations techniques. Prises une par une, elles semblent anodines ; combinées, elles
+        permettent souvent de vous reconnaître d'une visite à l'autre.
+      </p>
+
+      <h3>L'adresse IP</h3>
+      <p>
+        C'est l'adresse de votre connexion Internet, attribuée par votre fournisseur d'accès.
+        Elle révèle votre ville approximative et votre opérateur, et reste souvent la même
+        pendant des jours. Tous les appareils d'un même foyer partagent généralement la même
+        adresse IP publique.
+      </p>
+
+      <h3>Les cookies</h3>
+      <p>
+        Un cookie est un petit fichier qu'un site dépose dans votre navigateur pour se souvenir
+        de vous : panier, langue, session de connexion. Les <strong>cookies tiers</strong>, déposés
+        par des régies publicitaires présentes sur de nombreux sites, servent à suivre votre
+        parcours d'un site à l'autre. En Europe, le RGPD impose de recueillir votre consentement
+        avant d'utiliser ceux qui ne sont pas indispensables.
+      </p>
+
+      <h3>L'empreinte du navigateur</h3>
+      <p>
+        Même sans cookie, un site peut mesurer la taille de votre écran, les polices installées,
+        la version de votre navigateur, votre fuseau horaire ou la façon dont votre carte
+        graphique dessine une image. L'ensemble forme une « empreinte » (fingerprint) souvent
+        assez rare pour vous distinguer de millions d'autres visiteurs.
+      </p>
+
+      <h3>Le référent et les paramètres d'URL</h3>
+      <p>
+        Quand vous cliquez sur un lien, le site d'arrivée apprend souvent de quelle page vous
+        venez. Les liens partagés contiennent aussi fréquemment des paramètres de suivi
+        (<code>utm_source</code>, <code>fbclid</code>…) qui indiquent la campagne ou la personne à
+        l'origine du partage.
+      </p>
+
+      <h2 id="proxy">2. Ce qu'un proxy web change… et ne change pas</h2>
+      <p>
+        Un proxy web comme aproxy s'intercale entre votre navigateur et le site. Concrètement :
+      </p>
+      <ul>
+        <li>
+          <strong>Le site ne voit plus votre adresse IP</strong>, mais celle du serveur proxy,
+          partagée par de nombreux utilisateurs.
+        </li>
+        <li>
+          <strong>Les en-têtes d'identification réseau sont retirés</strong> : aucune mention de
+          votre adresse réelle n'est transmise au site.
+        </li>
+        <li>
+          <strong>Les cookies du site restent isolés</strong> dans le contexte du proxy et ne se
+          mélangent pas à ceux de votre navigation habituelle.
+        </li>
+      </ul>
+      <p>En revanche, un proxy web ne fait pas de miracle :</p>
+      <ul>
+        <li>
+          Si vous <strong>vous connectez à un compte</strong>, le site sait qui vous êtes, proxy
+          ou pas.
+        </li>
+        <li>
+          Votre <strong>fournisseur d'accès</strong> (ou le réseau de votre entreprise) voit que
+          vous vous connectez au proxy.
+        </li>
+        <li>
+          L'<strong>empreinte du navigateur</strong> reste en grande partie mesurable.
+        </li>
+        <li>
+          Seul l'onglet du proxy est concerné : les autres onglets et applications de votre
+          appareil se connectent normalement.
+        </li>
+      </ul>
+
+      <div class="note">
+        Avec aproxy, le chiffrement HTTPS est négocié directement par votre navigateur. Nos
+        serveurs relaient les données chiffrées sans pouvoir les lire : ils savent seulement à
+        quel site vous vous connectez.
+      </div>
+
+      <h2 id="comparatif">3. Proxy web, VPN ou Tor ?</h2>
+      <p>
+        Les trois outils masquent votre adresse IP, mais pas de la même façon ni avec le même
+        niveau de protection.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>Proxy web</th><th>VPN</th><th>Tor Browser</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Installation</strong></td><td>Aucune</td><td>Application</td><td>Navigateur dédié</td></tr>
+            <tr><td><strong>Périmètre</strong></td><td>Un onglet</td><td>Tout l'appareil</td><td>Le navigateur Tor</td></tr>
+            <tr><td><strong>Vitesse</strong></td><td>Bonne</td><td>Très bonne</td><td>Lente</td></tr>
+            <tr><td><strong>Confiance requise</strong></td><td>L'opérateur du proxy</td><td>Le fournisseur VPN</td><td>Répartie sur trois relais</td></tr>
+            <tr><td><strong>Usage idéal</strong></td><td>Consultation ponctuelle</td><td>Wi-Fi public, usage quotidien</td><td>Anonymat renforcé</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Pour consulter rapidement une page sans laisser votre adresse, le proxy web est le plus
+        simple. Pour protéger toutes vos connexions sur un Wi-Fi public, un VPN de confiance est
+        plus adapté. Pour un anonymat fort, Tor Browser reste la référence, au prix de la vitesse.
+      </p>
+
+      <!--ADSENSE_SLOT-->
+
+      <h2 id="pratiques">4. Dix bonnes pratiques</h2>
+      <ol>
+        <li>
+          <strong>Vérifiez le cadenas HTTPS</strong> avant de saisir une information. Les
+          navigateurs récents peuvent forcer HTTPS partout dans leurs réglages.
+        </li>
+        <li>
+          <strong>Utilisez un gestionnaire de mots de passe</strong> et un mot de passe différent
+          pour chaque site : une fuite sur un site ne compromet plus les autres.
+        </li>
+        <li>
+          <strong>Activez la double authentification</strong> sur votre messagerie, vos réseaux
+          sociaux et votre banque, de préférence avec une application plutôt que par SMS.
+        </li>
+        <li>
+          <strong>Refusez les cookies non essentiels</strong> dans les bandeaux de consentement :
+          le bouton « Refuser » doit être aussi accessible que « Accepter ».
+        </li>
+        <li>
+          <strong>Bloquez les cookies tiers</strong> dans les réglages de votre navigateur.
+        </li>
+        <li>
+          <strong>Mettez à jour</strong> votre navigateur et votre système dès qu'une mise à jour
+          est proposée : la plupart corrigent des failles de sécurité.
+        </li>
+        <li>
+          <strong>Limitez les extensions</strong> à celles dont vous avez vraiment besoin : une
+          extension peut lire toutes les pages que vous visitez.
+        </li>
+        <li>
+          <strong>Nettoyez les liens partagés</strong> en retirant les paramètres après le
+          « ? » quand ils ne servent qu'au suivi.
+        </li>
+        <li>
+          <strong>Méfiez-vous des Wi-Fi publics</strong> : préférez le partage de connexion de
+          votre téléphone ou un VPN de confiance.
+        </li>
+        <li>
+          <strong>Séparez les usages</strong> : un navigateur ou un profil pour vos comptes
+          personnels, un autre pour la navigation de tous les jours.
+        </li>
+      </ol>
+
+      <h2 id="limites">5. Quand éviter un proxy</h2>
+      <p>
+        Un proxy, quel qu'il soit, ajoute un intermédiaire entre vous et le site. Pour les
+        opérations sensibles — banque, impôts, santé, messagerie principale — connectez-vous
+        directement au site officiel, idéalement depuis votre propre réseau. Ces services
+        surveillent aussi les connexions inhabituelles et peuvent bloquer un accès venant d'une
+        adresse partagée.
+      </p>
+      <p>
+        Enfin, masquer son adresse IP ne rend pas un usage illégal acceptable : les
+        <a href="/conditions">conditions d'utilisation</a> d'aproxy s'appliquent à toute
+        navigation via le service.
+      </p>
+    </article>
+  </main>
+
+  <!--SITE_FOOTER-->
+</body>
+</html>

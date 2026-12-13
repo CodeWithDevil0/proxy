@@ -51,9 +51,17 @@ Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 ```
 .
 ├── package.json              # dépendances + script "start"
-├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo, AdSense
+├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo, pages, AdSense
+├── views/                    # pages rendues par le serveur (marqueurs <!--...--> remplacés)
+│   ├── index.html            # interface du proxy + page d'accueil (hero, FAQ…)
+│   ├── guide.html            # /guide
+│   ├── a-propos.html         # /a-propos
+│   ├── conditions.html       # /conditions
+│   ├── confidentialite.html  # /confidentialite
+│   ├── mentions-legales.html # /mentions-legales
+│   └── partials/             # header.html, footer.html communs
 ├── public/
-│   ├── index.html            # interface
+│   ├── _site/                # site.css, favicon.svg
 │   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
 │   ├── sw.js                 # Service Worker (servi à la racine, scope /)
 │   └── unblocker-client.js   # script client patché du chemin unblocker
@@ -74,7 +82,10 @@ directement depuis `node_modules`.
 
 | Route | Rôle |
 |---|---|
-| `/` | interface |
+| `/` | interface + page d'accueil |
+| `/guide`, `/a-propos`, `/conditions`, `/confidentialite`, `/mentions-legales` | pages de contenu |
+| `/_site/*` | CSS et logo |
+| `/robots.txt`, `/sitemap.xml` | robots exclut `/proxy/`, `/~/sj/`, `/wisp/` et les URL `__cpo`/`__cpa` |
 | `/~/sj/<controllerId>/<frameId>/<url>` | pages proxifiées (servies par le Service Worker) |
 | `/sw.js` | Service Worker, `Cache-Control: no-store` |
 | `/scramjet/*`, `/controller/*`, `/epoxy/*` | bundles navigateur depuis `node_modules` |
@@ -94,9 +105,21 @@ Désactivé par défaut. Il s'active par variables d'environnement (sur Render :
 | `ADSENSE_SLOT` | `1234567890` | optionnel ; affiche un bloc d'annonces responsive sur l'écran d'accueil |
 
 `server.js` remplace les marqueurs `<!--ADSENSE_HEAD-->` et `<!--ADSENSE_SLOT-->`
-de `public/index.html` au moment de servir `/`. Une valeur mal formée est
-ignorée avec un avertissement dans les logs, et la ligne `AdSense :` du
-démarrage indique l'état.
+des pages de `views/` au moment de les servir (le bloc apparaît sur l'accueil et
+au milieu du guide). Une valeur mal formée est ignorée avec un avertissement
+dans les logs, et la ligne `AdSense :` du démarrage indique l'état.
+
+## Informations légales
+
+Les pages Conditions, Confidentialité, Mentions légales et À propos lisent ces
+variables. Tant qu'elles manquent, la page affiche « à compléter » en jaune et
+la ligne `Pages légales :` des logs les liste.
+
+| Variable | Exemple | Rôle |
+|---|---|---|
+| `SITE_OWNER` | `Prénom Nom` | éditeur et directeur de la publication |
+| `SITE_CONTACT` | `contact@aproxy.art` | adresse de contact (lien `mailto:`) |
+| `SITE_SOURCE_URL` | `https://github.com/<compte>/<depot>` | code source publié, exigé par l'AGPL ; ajoute aussi un lien dans le pied de page |
 
 - Les annonces ne sont posées que sur l'interface, **jamais injectées dans les
   pages proxifiées**.
@@ -106,8 +129,8 @@ démarrage indique l'état.
 - Visiteurs de l'EEE et du Royaume-Uni : Google exige une plateforme de
   consentement certifiée. Activez le message RGPD dans AdSense,
   **Confidentialité et messages**. Aucun code supplémentaire n'est requis.
-- La validation du site par AdSense dépend de leurs règles. Une page
-  d'accueil presque sans contenu peut être refusée.
+- La validation du site par AdSense dépend de leurs règles : le contenu
+  éditorial (accueil, guide, FAQ) et les pages légales sont là pour ça.
 
 ## Versions épinglées — ne pas mettre à jour à l'aveugle
 
@@ -277,7 +300,11 @@ revenaient en 500.
 - **`/wisp/` est un relais TCP brut** ouvert à qui connaît l'URL du service.
   Le trafic sortant est imputé à votre compte Render.
 - **Cookies du chemin unblocker** : en mémoire, non persistants entre les
-  redémarrages du service.
+  redémarrages du service. Cloisonnés par visiteur via le cookie de session
+  `__apx_sid` (HttpOnly, aléatoire, 128 bits) ; sessions purgées après 24 h
+  d'inactivité, 5 000 sessions et 200 sites par session au plus. Les cookies
+  propres au domaine d'aproxy (`__apx_sid`, AdSense, consentement) sont retirés
+  des requêtes envoyées aux sites distants.
 - **Licences**, relevées dans les `package.json` installés :
 
   | paquet | version | licence |

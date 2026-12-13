@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const express = require("express");
@@ -54,8 +55,16 @@ const HTML_TYPES = ["text/html", "application/xml+xhtml", "application/xhtml+xml
 
 // Chemins qui appartiennent au serveur ou à Scramjet : jamais réécrits vers
 // un site distant par le middleware path-based.
-const RESERVED_PREFIXES = ["/~/sj/", "/scramjet/", "/controller/", "/epoxy/", "/wisp"];
-const RESERVED_EXACT = ["/sw.js", "/proxy-client.js", "/health", "/favicon.ico", "/ads.txt"];
+const RESERVED_PREFIXES = ["/~/sj/", "/scramjet/", "/controller/", "/epoxy/", "/wisp", "/_site/"];
+const RESERVED_EXACT = [
+  "/sw.js",
+  "/proxy-client.js",
+  "/health",
+  "/favicon.ico",
+  "/ads.txt",
+  "/robots.txt",
+  "/sitemap.xml",
+];
 
 // ---------------------------------------------------------------------------
 // Google AdSense — activé uniquement si les variables d'environnement sont
@@ -95,15 +104,89 @@ function adsenseSlot() {
   );
 }
 
-const INDEX_HTML = path.join(__dirname, "public", "index.html");
+// ---------------------------------------------------------------------------
+// Pages du site (views/) : rendues côté serveur pour insérer l'en-tête, le pied
+// de page, les balises AdSense et les informations légales.
+//   SITE_OWNER      = nom de l'éditeur (mentions légales, confidentialité)
+//   SITE_CONTACT    = adresse e-mail de contact
+//   SITE_SOURCE_URL = URL publique du code source (obligation AGPL)
+// Une valeur absente s'affiche « à compléter » sur la page, bien visible.
+// ---------------------------------------------------------------------------
+const SITE_OWNER = (process.env.SITE_OWNER || "").trim().slice(0, 120);
+const SITE_CONTACT = readEnvMatching("SITE_CONTACT", /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i);
+const SITE_SOURCE_URL = readEnvMatching("SITE_SOURCE_URL", /^https:\/\/[^\s<>"']+$/i);
 
-function sendIndex(req, res, next) {
-  fs.readFile(INDEX_HTML, "utf8", (err, html) => {
-    if (err) return next(err);
-    res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.setHeader("Cache-Control", "no-cache");
-    res.send(html.replace("<!--ADSENSE_HEAD-->", adsenseHead()).replace("<!--ADSENSE_SLOT-->", adsenseSlot()));
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
   });
+}
+
+function todo(variable) {
+  return `<span class="todo">à compléter (variable ${variable})</span>`;
+}
+
+const VIEWS_DIR = path.join(__dirname, "views");
+const PAGES = {
+  "/": "index.html",
+  "/index.html": "index.html",
+  "/guide": "guide.html",
+  "/a-propos": "a-propos.html",
+  "/conditions": "conditions.html",
+  "/confidentialite": "confidentialite.html",
+  "/mentions-legales": "mentions-legales.html",
+};
+const SITEMAP_PATHS = ["/", "/guide", "/a-propos", "/conditions", "/confidentialite", "/mentions-legales"];
+
+function readView(rel) {
+  return fs.promises.readFile(path.join(VIEWS_DIR, rel), "utf8");
+}
+
+async function renderView(file) {
+  const [page, header, footer] = await Promise.all([
+    readView(file),
+    readView("partials/header.html"),
+    readView("partials/footer.html"),
+  ]);
+  const vars = {
+    ADSENSE_HEAD: adsenseHead(),
+    ADSENSE_SLOT: adsenseSlot(),
+    SITE_OWNER: SITE_OWNER ? escapeHtml(SITE_OWNER) : todo("SITE_OWNER"),
+    SITE_CONTACT: SITE_CONTACT
+      ? `<a href="mailto:${escapeHtml(SITE_CONTACT)}">${escapeHtml(SITE_CONTACT)}</a>`
+      : todo("SITE_CONTACT"),
+    SITE_SOURCE: SITE_SOURCE_URL
+      ? `<a href="${escapeHtml(SITE_SOURCE_URL)}" rel="noopener">${escapeHtml(SITE_SOURCE_URL)}</a>`
+      : todo("SITE_SOURCE_URL"),
+    FOOTER_SOURCE: SITE_SOURCE_URL
+      ? `<a href="${escapeHtml(SITE_SOURCE_URL)}" rel="noopener">Code source</a>`
+      : "",
+    YEAR: String(new Date().getFullYear()),
+  };
+  return page
+    .replace("<!--SITE_HEADER-->", header)
+    .replace("<!--SITE_FOOTER-->", footer)
+    .replace(/<!--(ADSENSE_HEAD|ADSENSE_SLOT|SITE_OWNER|SITE_CONTACT|SITE_SOURCE|FOOTER_SOURCE|YEAR)-->/g, (m, k) => vars[k]);
+}
+
+function sendView(req, res, next) {
+  const file = PAGES[req.path.replace(/\/+$/, "") || "/"];
+  if (!file) return next();
+  renderView(file)
+    .then((html) => {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache");
+      res.send(html);
+    })
+    .catch(next);
+}
+
+// URL publique du site pour robots.txt et sitemap.xml ("trust proxy" donne https
+// derrière Render). Un en-tête Host inattendu donne une base vide.
+function publicBase(req) {
+  const host = req.get("host") || "";
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) return "";
+  return `${req.protocol}://${host}`;
 }
 
 function isReservedPath(pathname) {
@@ -306,12 +389,94 @@ function rewritePathReferer(data) {
 // Cookies côté serveur : en mode path-based les cookies du navigateur ont un
 // path "/proxy/..." qui ne matche plus, donc on tient le stockage de cookies
 // côté serveur (par site distant) et on les rattache aux requêtes sortantes.
+//
+// Le stockage est cloisonné par visiteur : chaque navigateur reçoit un cookie
+// de session aléatoire (__apx_sid, HttpOnly) et ne voit que ses propres
+// cookies distants. Sessions inactives purgées après SESSION_IDLE_MS.
 // ---------------------------------------------------------------------------
-const cookieJar = new Map(); // host distant -> Map(nom -> {value, path, expires})
+const SID_COOKIE = "__apx_sid";
+const SID_RE = /^[a-f0-9]{32}$/;
+const SESSION_IDLE_MS = 24 * 60 * 60 * 1000;
+const MAX_SESSIONS = 5000;
+const MAX_HOSTS_PER_SESSION = 200;
+const MAX_COOKIES_PER_HOST = 80;
+
+// Cookies posés sur le domaine d'aproxy lui-même (session, AdSense, message de
+// consentement) : le navigateur les envoie aussi sur les chemins proxifiés,
+// ils ne doivent jamais partir vers un site distant.
+const OWN_COOKIE_RE = /^(__apx_sid|__gads|__gpi|__eoi|FCCDCF|FCNEC|_gcl_[A-Za-z0-9_]+)$/;
+
+// sid -> { seen, sites: Map(host distant -> Map(nom -> {value, path, expires})) }
+// L'ordre d'insertion de la Map sert d'ordre LRU : la première entrée est la
+// moins récemment utilisée.
+const sessions = new Map();
+
+function sessionSites(sid, create) {
+  let s = sessions.get(sid);
+  if (s) {
+    sessions.delete(sid);
+  } else {
+    if (!create) return null;
+    if (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
+    s = { seen: 0, sites: new Map() };
+  }
+  s.seen = Date.now();
+  sessions.set(sid, s);
+  return s.sites;
+}
+
+setInterval(() => {
+  const limit = Date.now() - SESSION_IDLE_MS;
+  for (const [sid, s] of sessions) {
+    if (s.seen >= limit) break;
+    sessions.delete(sid);
+  }
+}, 10 * 60 * 1000).unref();
+
+// Requête : lit (ou crée) l'identifiant de session du visiteur et retire de
+// l'en-tête Cookie sortant tous les cookies propres à aproxy.
+function resolveSession(data) {
+  let sid = null;
+  const kept = [];
+  const raw = data.headers.cookie;
+  if (raw) {
+    for (const part of String(raw).split(";")) {
+      const eq = part.indexOf("=");
+      if (eq <= 0) continue;
+      const name = part.slice(0, eq).trim();
+      const value = part.slice(eq + 1).trim();
+      if (name === SID_COOKIE) {
+        if (SID_RE.test(value)) sid = value;
+        continue;
+      }
+      if (OWN_COOKIE_RE.test(name)) continue;
+      kept.push(name + "=" + value);
+    }
+  }
+  if (kept.length) data.headers.cookie = kept.join("; ");
+  else delete data.headers.cookie;
+  if (!sid) {
+    sid = crypto.randomBytes(16).toString("hex");
+    data.apxNewSid = true;
+  }
+  data.apxSid = sid;
+}
+
+// Réponse : pose le cookie de session si le visiteur n'en avait pas encore.
+function issueSessionCookie(data) {
+  if (!data.apxNewSid || !data.apxSid) return;
+  const secure = data.clientRequest && data.clientRequest.secure ? "; Secure" : "";
+  const line = `${SID_COOKIE}=${data.apxSid}; Path=/; HttpOnly; SameSite=Lax${secure}`;
+  const existing = data.headers["set-cookie"];
+  if (!existing) data.headers["set-cookie"] = [line];
+  else if (Array.isArray(existing)) existing.push(line);
+  else data.headers["set-cookie"] = [existing, line];
+}
 
 function captureCookies(data) {
   const setCookies = data.headers && data.headers["set-cookie"];
-  if (!setCookies || !setCookies.length) return;
+  if (!setCookies || !setCookies.length || !data.apxSid) return;
+  let sites = null;
   for (const line of setCookies) {
     const parts = String(line).split(";");
     const nv = parts[0] || "";
@@ -344,9 +509,13 @@ function captureCookies(data) {
     } catch (e) {
       continue;
     }
-    if (!cookieJar.has(rhost)) cookieJar.set(rhost, new Map());
-    const site = cookieJar.get(rhost);
-    if (site.size > 80 && !site.has(name)) continue;
+    if (!sites) sites = sessionSites(data.apxSid, true);
+    if (!sites.has(rhost)) {
+      if (sites.size >= MAX_HOSTS_PER_SESSION) continue;
+      sites.set(rhost, new Map());
+    }
+    const site = sites.get(rhost);
+    if (site.size >= MAX_COOKIES_PER_HOST && !site.has(name)) continue;
     if (expires && expires < Date.now()) site.delete(name);
     else site.set(name, { value: value, path: m[2] || "/", expires: expires });
   }
@@ -366,7 +535,9 @@ function applyJarCookies(data) {
   } catch (e) {
     return;
   }
-  const site = cookieJar.get(u.host);
+  if (!data.apxSid) return;
+  const sites = sessionSites(data.apxSid, false);
+  const site = sites && sites.get(u.host);
   if (!site || !site.size) return;
   const jar = {};
   const raw = data.headers.cookie;
@@ -406,6 +577,8 @@ function stripFramingHeaders(data) {
   delete headers["x-frame-options"];
   delete headers["content-security-policy"];
   delete headers["content-security-policy-report-only"];
+  // Les pages tierces servies sous notre domaine ne doivent pas être indexées.
+  headers["x-robots-tag"] = "noindex, nofollow";
 }
 
 // Redirections distantes → URL path-based (sinon la navigation bascule en mode
@@ -514,8 +687,14 @@ function htmlToPathBased(data) {
 
 const unblocker = new Unblocker({
   prefix: "/proxy/",
-  requestMiddleware: [stripClientIdentity, rewriteOrigin, rewritePathReferer, applyJarCookies],
-  responseMiddleware: [stripFramingHeaders, rewriteLocationHeader, captureCookies, htmlToPathBased],
+  requestMiddleware: [stripClientIdentity, rewriteOrigin, rewritePathReferer, resolveSession, applyJarCookies],
+  responseMiddleware: [
+    stripFramingHeaders,
+    rewriteLocationHeader,
+    captureCookies,
+    issueSessionCookie,
+    htmlToPathBased,
+  ],
 });
 
 app.use(cors());
@@ -573,9 +752,33 @@ app.use(proxyByPath);
 // unblocker intercepte /proxy/<url>
 app.use(unblocker);
 
-// Interface, avec les balises AdSense insérées si elles sont configurées.
-// Placée après proxyByPath/unblocker : "/?__cpo=..." reste une page proxifiée.
-app.get(["/", "/index.html"], sendIndex);
+// Pages du site (interface + contenu). Placées après proxyByPath/unblocker :
+// "/?__cpo=..." reste une page proxifiée.
+app.get(Object.keys(PAGES), sendView);
+
+// Robots : les chemins du proxy affichent des sites tiers, hors index.
+app.get("/robots.txt", (req, res) => {
+  const base = publicBase(req);
+  const lines = [
+    "User-agent: *",
+    "Disallow: /proxy/",
+    "Disallow: /~/sj/",
+    "Disallow: /wisp/",
+    "Disallow: /*__cpo=",
+    "Disallow: /*__cpa=",
+  ];
+  if (base) lines.push("", `Sitemap: ${base}/sitemap.xml`);
+  res.type("text/plain").send(lines.join("\n") + "\n");
+});
+
+app.get("/sitemap.xml", (req, res) => {
+  const base = publicBase(req);
+  if (!base) return res.status(400).type("text/plain").send("Bad host");
+  const urls = SITEMAP_PATHS.map((p) => `  <url><loc>${base}${p}</loc></url>`).join("\n");
+  res
+    .type("application/xml")
+    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+});
 
 // ads.txt exigé par AdSense pour autoriser Google à vendre l'inventaire.
 app.get("/ads.txt", (req, res) => {
@@ -583,7 +786,7 @@ app.get("/ads.txt", (req, res) => {
   res.type("text/plain").send(`google.com, ${ADSENSE_CLIENT.slice(3)}, DIRECT, f08c47fec0942fa0\n`);
 });
 
-// Frontend statique (public/*) ; index.html est servi par sendIndex ci-dessus
+// Fichiers statiques (public/*) : scripts du proxy et /_site/ (CSS, logo)
 app.use(express.static(path.join(__dirname, "public"), { setHeaders: staticHeaders }));
 
 const server = app.listen(PORT, () => {
@@ -594,6 +797,12 @@ const server = app.listen(PORT, () => {
   console.log(
     `  AdSense      : ${ADSENSE_CLIENT ? ADSENSE_CLIENT + (ADSENSE_SLOT ? " / bloc " + ADSENSE_SLOT : " (annonces auto)") : "désactivé"}`
   );
+  const missing = [
+    SITE_OWNER ? "" : "SITE_OWNER",
+    SITE_CONTACT ? "" : "SITE_CONTACT",
+    SITE_SOURCE_URL ? "" : "SITE_SOURCE_URL",
+  ].filter(Boolean);
+  console.log(`  Pages légales: ${missing.length ? "à compléter → " + missing.join(", ") : "complètes"}`);
 });
 
 // /wisp/ = relais TCP brut ouvert à qui connaît l'URL du service ; si le lien

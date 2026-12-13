@@ -28,6 +28,8 @@ const loader = document.getElementById("loader");
 const loaderLabel = document.getElementById("loaderLabel");
 const welcome = document.getElementById("welcome");
 const errorBar = document.getElementById("errorBar");
+const heroForm = document.getElementById("heroForm");
+const heroInput = document.getElementById("heroInput");
 
 let readyPromise = null;
 let frame = null;
@@ -148,11 +150,23 @@ form.addEventListener("submit", function (event) {
   navigate();
 });
 
+if (heroForm) {
+  heroForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!heroInput.value.trim()) {
+      heroInput.focus();
+      return;
+    }
+    navigate(heroInput.value);
+  });
+}
+
 homeBtn.addEventListener("click", function () {
   iframe.src = "about:blank";
   setLoading(false);
   clearError();
   welcome.classList.remove("hidden");
+  welcome.scrollTop = 0;
 });
 
 iframe.addEventListener("load", function () {
