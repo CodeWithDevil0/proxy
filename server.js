@@ -1,3 +1,4 @@
+const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const cors = require("cors");
@@ -54,7 +55,56 @@ const HTML_TYPES = ["text/html", "application/xml+xhtml", "application/xhtml+xml
 // Chemins qui appartiennent au serveur ou à Scramjet : jamais réécrits vers
 // un site distant par le middleware path-based.
 const RESERVED_PREFIXES = ["/~/sj/", "/scramjet/", "/controller/", "/epoxy/", "/wisp"];
-const RESERVED_EXACT = ["/sw.js", "/proxy-client.js", "/health", "/favicon.ico"];
+const RESERVED_EXACT = ["/sw.js", "/proxy-client.js", "/health", "/favicon.ico", "/ads.txt"];
+
+// ---------------------------------------------------------------------------
+// Google AdSense — activé uniquement si les variables d'environnement sont
+// présentes et bien formées. Les annonces ne sont posées que sur l'interface,
+// jamais injectées dans les pages proxifiées.
+//   ADSENSE_CLIENT = ca-pub-XXXXXXXXXXXXXXXX  (identifiant éditeur)
+//   ADSENSE_SLOT   = 1234567890               (bloc d'annonces, optionnel)
+// Sans ADSENSE_SLOT, seul le script est chargé : les annonces automatiques se
+// règlent alors depuis la console AdSense.
+// ---------------------------------------------------------------------------
+function readEnvMatching(name, re) {
+  const raw = (process.env[name] || "").trim();
+  if (!raw) return "";
+  if (re.test(raw)) return raw;
+  console.warn(`${name} ignoré : format invalide (${raw})`);
+  return "";
+}
+
+const ADSENSE_CLIENT = readEnvMatching("ADSENSE_CLIENT", /^ca-pub-\d{10,20}$/);
+const ADSENSE_SLOT = ADSENSE_CLIENT ? readEnvMatching("ADSENSE_SLOT", /^\d{5,20}$/) : "";
+
+function adsenseHead() {
+  if (!ADSENSE_CLIENT) return "";
+  return (
+    `<meta name="google-adsense-account" content="${ADSENSE_CLIENT}" />\n` +
+    `  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}" crossorigin="anonymous"></script>`
+  );
+}
+
+function adsenseSlot() {
+  if (!ADSENSE_CLIENT || !ADSENSE_SLOT) return "";
+  return (
+    `<div class="ad-slot">\n` +
+    `      <ins class="adsbygoogle" style="display:block" data-ad-client="${ADSENSE_CLIENT}" data-ad-slot="${ADSENSE_SLOT}" data-ad-format="auto" data-full-width-responsive="true"></ins>\n` +
+    `      <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>\n` +
+    `    </div>`
+  );
+}
+
+const INDEX_HTML = path.join(__dirname, "public", "index.html");
+
+function sendIndex(req, res, next) {
+  fs.readFile(INDEX_HTML, "utf8", (err, html) => {
+    if (err) return next(err);
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache");
+    res.send(html.replace("<!--ADSENSE_HEAD-->", adsenseHead()).replace("<!--ADSENSE_SLOT-->", adsenseSlot()));
+  });
+}
 
 function isReservedPath(pathname) {
   for (let i = 0; i < RESERVED_PREFIXES.length; i++) {
@@ -523,7 +573,17 @@ app.use(proxyByPath);
 // unblocker intercepte /proxy/<url>
 app.use(unblocker);
 
-// Frontend statique (public/index.html) sur la route principale
+// Interface, avec les balises AdSense insérées si elles sont configurées.
+// Placée après proxyByPath/unblocker : "/?__cpo=..." reste une page proxifiée.
+app.get(["/", "/index.html"], sendIndex);
+
+// ads.txt exigé par AdSense pour autoriser Google à vendre l'inventaire.
+app.get("/ads.txt", (req, res) => {
+  if (!ADSENSE_CLIENT) return res.status(404).type("text/plain").send("Not found");
+  res.type("text/plain").send(`google.com, ${ADSENSE_CLIENT.slice(3)}, DIRECT, f08c47fec0942fa0\n`);
+});
+
+// Frontend statique (public/*) ; index.html est servi par sendIndex ci-dessus
 app.use(express.static(path.join(__dirname, "public"), { setHeaders: staticHeaders }));
 
 const server = app.listen(PORT, () => {
@@ -531,6 +591,9 @@ const server = app.listen(PORT, () => {
   console.log(`  Scramjet     : /~/sj/<id>/<id>/<url>  (Service Worker + Wisp)`);
   console.log(`  Wisp         : ws(s)://<host>/wisp/`);
   console.log(`  unblocker    : /proxy/<url> et /<chemin>?__cpo=<origin>`);
+  console.log(
+    `  AdSense      : ${ADSENSE_CLIENT ? ADSENSE_CLIENT + (ADSENSE_SLOT ? " / bloc " + ADSENSE_SLOT : " (annonces auto)") : "désactivé"}`
+  );
 });
 
 // /wisp/ = relais TCP brut ouvert à qui connaît l'URL du service ; si le lien

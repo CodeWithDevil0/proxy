@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AnonProxy — Navigation anonyme</title>
+  <!--ADSENSE_HEAD-->
   <style>
     :root {
       --bar-h: 64px;
@@ -198,6 +199,14 @@
       z-index: 10;
       text-align: center;
       padding: 24px;
+      overflow-y: auto;
+    }
+
+    /* ---------- Emplacement AdSense (écran d'accueil uniquement) ---------- */
+    .ad-slot {
+      width: min(728px, 100%);
+      min-height: 90px;
+      margin-top: 8px;
     }
 
     .welcome.hidden { display: none; }
@@ -297,6 +306,7 @@
       <button class="chip" data-url="https://en.wikipedia.org">wikipedia.org</button>
       <button class="chip" data-url="https://example.com">example.com</button>
     </div>
+    <!--ADSENSE_SLOT-->
   </section>
 
   <!-- Zone de navigation -->

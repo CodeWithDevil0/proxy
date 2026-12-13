@@ -51,7 +51,7 @@ Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 ```
 .
 ├── package.json              # dépendances + script "start"
-├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo
+├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo, AdSense
 ├── public/
 │   ├── index.html            # interface
 │   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
@@ -81,6 +81,33 @@ directement depuis `node_modules`.
 | `wss://<host>/wisp/` | relais TCP Wisp (upgrade WebSocket) |
 | `/proxy/<url>`, `/<chemin>?__cpo=…` | chemin unblocker |
 | `/health` | `{"status":"ok"}` |
+| `/ads.txt` | ligne AdSense si `ADSENSE_CLIENT` est défini, sinon 404 |
+
+## Google AdSense
+
+Désactivé par défaut. Il s'active par variables d'environnement (sur Render :
+**Environment → Add Environment Variable**) :
+
+| Variable | Exemple | Rôle |
+|---|---|---|
+| `ADSENSE_CLIENT` | `ca-pub-1234567890123456` | identifiant éditeur ; charge `adsbygoogle.js`, la balise `google-adsense-account` et active `/ads.txt` |
+| `ADSENSE_SLOT` | `1234567890` | optionnel ; affiche un bloc d'annonces responsive sur l'écran d'accueil |
+
+`server.js` remplace les marqueurs `<!--ADSENSE_HEAD-->` et `<!--ADSENSE_SLOT-->`
+de `public/index.html` au moment de servir `/`. Une valeur mal formée est
+ignorée avec un avertissement dans les logs, et la ligne `AdSense :` du
+démarrage indique l'état.
+
+- Les annonces ne sont posées que sur l'interface, **jamais injectées dans les
+  pages proxifiées**.
+- Sans `ADSENSE_SLOT`, seul le script est chargé. Les annonces automatiques se
+  configurent dans la console AdSense, et ce sont elles qui décident du
+  placement, éventuellement par-dessus l'iframe.
+- Visiteurs de l'EEE et du Royaume-Uni : Google exige une plateforme de
+  consentement certifiée. Activez le message RGPD dans AdSense,
+  **Confidentialité et messages**. Aucun code supplémentaire n'est requis.
+- La validation du site par AdSense dépend de leurs règles. Une page
+  d'accueil presque sans contenu peut être refusée.
 
 ## Versions épinglées — ne pas mettre à jour à l'aveugle
 
