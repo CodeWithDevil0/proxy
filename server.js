@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 const express = require("express");
 const cors = require("cors");
 const { Transform } = require("stream");
@@ -169,12 +170,31 @@ async function renderView(file) {
       ? `<a href="${escapeHtml(SITE_SOURCE_URL)}" rel="noopener">Code source</a>`
       : "",
     YEAR: String(new Date().getFullYear()),
+    ASSET_V: ASSET_VERSION,
   };
   return page
     .replace("<!--SITE_HEADER-->", header)
     .replace("<!--SITE_FOOTER-->", footer)
-    .replace(/<!--(ADSENSE_HEAD|ADSENSE_SLOT|SITE_OWNER|SITE_CONTACT|SITE_SOURCE|FOOTER_SOURCE|YEAR)-->/g, (m, k) => vars[k]);
+    .replace(
+      /<!--(ADSENSE_HEAD|ADSENSE_SLOT|SITE_OWNER|SITE_CONTACT|SITE_SOURCE|FOOTER_SOURCE|YEAR|ASSET_V)-->/g,
+      (m, k) => vars[k]
+    );
 }
+
+// Empreinte des fichiers de public/ référencés par les pages (?v=...), calculée
+// au démarrage : elle change dès qu'un de ces fichiers change.
+function computeAssetVersion() {
+  const h = crypto.createHash("sha1");
+  for (const f of ["_site/site.css", "_site/motion.js", "_site/globe.js", "_site/favicon.svg", "proxy-client.js"]) {
+    try {
+      h.update(fs.readFileSync(path.join(__dirname, "public", f)));
+    } catch (e) {
+      h.update(f);
+    }
+  }
+  return h.digest("hex").slice(0, 10);
+}
+const ASSET_VERSION = computeAssetVersion();
 
 function sendView(req, res, next) {
   const file = PAGES[req.path.replace(/\/+$/, "") || "/"];
@@ -183,9 +203,131 @@ function sendView(req, res, next) {
     .then((html) => {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("Cache-Control", "no-cache");
-      res.send(html);
+      res.setHeader("Vary", "Accept-Encoding");
+      const enc = pickEncoding(req);
+      if (!enc) return res.send(html);
+      res.setHeader("Content-Encoding", enc);
+      res.end(
+        enc === "br"
+          ? zlib.brotliCompressSync(html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })
+          : zlib.gzipSync(html, { level: 6 })
+      );
     })
     .catch(next);
+}
+
+// ---------------------------------------------------------------------------
+// Fichiers statiques compressés (brotli ou gzip selon le navigateur).
+// Chaque fichier n'est compressé qu'une fois puis gardé en mémoire ; la clé
+// contient la date de modification, donc un fichier changé est recompressé.
+// Scramjet + epoxy pèsent environ 3 Mo bruts, bien moins une fois compressés.
+// ---------------------------------------------------------------------------
+const MIME = {
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+  ".map": "application/json; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+};
+const COMPRESS_MIN_BYTES = 1024;
+const COMPRESSED_CACHE_MAX = 48 * 1024 * 1024;
+const compressedCache = new Map(); // clé -> Promise<Buffer>
+let compressedBytes = 0;
+
+function pickEncoding(req) {
+  const ae = String(req.headers["accept-encoding"] || "");
+  if (/\bbr\b/.test(ae)) return "br";
+  if (/\bgzip\b/.test(ae)) return "gzip";
+  return "";
+}
+
+function compressBuffer(buf, enc) {
+  return new Promise((resolve, reject) => {
+    const done = (err, out) => (err ? reject(err) : resolve(out));
+    if (enc === "br") {
+      zlib.brotliCompress(
+        buf,
+        {
+          params: {
+            [zlib.constants.BROTLI_PARAM_QUALITY]: 9,
+            [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length,
+          },
+        },
+        done
+      );
+    } else {
+      zlib.gzip(buf, { level: 9 }, done);
+    }
+  });
+}
+
+function getCompressed(file, stat, enc) {
+  const key = `${file}|${enc}|${stat.mtimeMs}|${stat.size}`;
+  let entry = compressedCache.get(key);
+  if (entry) return entry;
+  entry = fs.promises
+    .readFile(file)
+    .then((buf) => compressBuffer(buf, enc))
+    .then((out) => {
+      compressedBytes += out.length;
+      if (compressedBytes > COMPRESSED_CACHE_MAX) {
+        compressedCache.clear();
+        compressedBytes = out.length;
+        compressedCache.set(key, entry);
+      }
+      return out;
+    });
+  entry.catch(() => compressedCache.delete(key));
+  compressedCache.set(key, entry);
+  return entry;
+}
+
+// Remplace express.static pour les types listés dans MIME ; tout autre fichier
+// passe au middleware suivant.
+function serveStatic(rootDir, cacheControl) {
+  const root = path.resolve(rootDir);
+  return (req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    let rel;
+    try {
+      rel = decodeURIComponent(req.path);
+    } catch (e) {
+      return next();
+    }
+    const file = path.resolve(root, "." + rel);
+    if (!file.startsWith(root + path.sep)) return next();
+    const type = MIME[path.extname(file).toLowerCase()];
+    if (!type) return next();
+    fs.stat(file, (err, stat) => {
+      if (err || !stat.isFile()) return next();
+      const enc = stat.size >= COMPRESS_MIN_BYTES ? pickEncoding(req) : "";
+      const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}${enc ? "-" + enc : ""}"`;
+      res.setHeader("Content-Type", type);
+      res.setHeader("Cache-Control", cacheControl(req));
+      res.setHeader("ETag", etag);
+      res.setHeader("Vary", "Accept-Encoding");
+      if (req.headers["if-none-match"] === etag) {
+        res.statusCode = 304;
+        return res.end();
+      }
+      if (!enc) {
+        res.setHeader("Content-Length", stat.size);
+        if (req.method === "HEAD") return res.end();
+        return fs.createReadStream(file).on("error", next).pipe(res);
+      }
+      getCompressed(file, stat, enc)
+        .then((buf) => {
+          res.setHeader("Content-Encoding", enc);
+          res.setHeader("Content-Length", buf.length);
+          if (req.method === "HEAD") return res.end();
+          res.end(buf);
+        })
+        .catch(next);
+    });
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -736,20 +878,13 @@ const unblocker = new Unblocker({
 app.use(cors());
 
 // ---------------------------------------------------------------------------
-// Ressources Scramjet / controller / epoxy
+// Ressources Scramjet / controller / epoxy (versions épinglées : cache 1 jour)
 // ---------------------------------------------------------------------------
+const BUNDLE_CACHE = "public, max-age=86400";
 
-function staticHeaders(res, filePath) {
-  if (/\.mjs$/.test(filePath)) {
-    res.setHeader("Content-Type", "text/javascript; charset=utf-8");
-  } else if (/\.wasm$/.test(filePath)) {
-    res.setHeader("Content-Type", "application/wasm");
-  }
-}
-
-app.use("/scramjet", express.static(scramjetPath, { setHeaders: staticHeaders }));
-app.use("/controller", express.static(controllerPath, { setHeaders: staticHeaders }));
-app.use("/epoxy", express.static(epoxyPath, { setHeaders: staticHeaders }));
+app.use("/scramjet", serveStatic(scramjetPath, () => BUNDLE_CACHE));
+app.use("/controller", serveStatic(controllerPath, () => BUNDLE_CACHE));
+app.use("/epoxy", serveStatic(epoxyPath, () => BUNDLE_CACHE));
 
 // Le Service Worker est servi à la racine : son scope est "/", qui couvre le
 // préfixe des frames (/~/sj/...). Pas d'en-tête Service-Worker-Allowed requis.
@@ -822,8 +957,14 @@ app.get("/ads.txt", (req, res) => {
   res.type("text/plain").send(`google.com, ${ADSENSE_CLIENT.slice(3)}, DIRECT, f08c47fec0942fa0\n`);
 });
 
-// Fichiers statiques (public/*) : scripts du proxy et /_site/ (CSS, logo)
-app.use(express.static(path.join(__dirname, "public"), { setHeaders: staticHeaders }));
+// Fichiers statiques (public/*) : scripts du proxy et /_site/ (CSS, JS, logo).
+// Les pages les appellent avec ?v=<empreinte> : mis en cache un an, et l'URL
+// change d'elle-même au prochain déploiement qui modifie un fichier.
+app.use(
+  serveStatic(path.join(__dirname, "public"), (req) =>
+    req.query.v ? "public, max-age=31536000, immutable" : "public, max-age=300"
+  )
+);
 
 const server = app.listen(PORT, () => {
   console.log(`Proxy server listening on http://localhost:${PORT}`);

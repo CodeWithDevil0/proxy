@@ -6,17 +6,18 @@
   <meta name="theme-color" content="#0a0a0b" />
   <title>aproxy — Proxy web gratuit, rapide et chiffré</title>
   <meta name="description" content="aproxy est un proxy web gratuit et sans inscription : ouvrez n'importe quel site depuis nos serveurs, sans exposer votre adresse IP. Compatible YouTube, Twitch et Wikipédia." />
-  <link rel="icon" href="/_site/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/_site/site.css" />
+  <link rel="icon" href="/_site/favicon.svg?v=<!--ASSET_V-->" type="image/svg+xml" />
+  <link rel="stylesheet" href="/_site/site.css?v=<!--ASSET_V-->" />
   <script>document.documentElement.classList.add("js");</script>
-  <script src="/_site/motion.js" defer></script>
+  <script src="/_site/motion.js?v=<!--ASSET_V-->" defer></script>
+  <script src="/_site/globe.js?v=<!--ASSET_V-->" defer></script>
   <!--ADSENSE_HEAD-->
 </head>
 <body class="app">
 
   <!-- Barre de navigation du proxy -->
   <header class="navbar">
-    <a class="brand" href="/"><img src="/_site/favicon.svg" alt="" /><span>aproxy</span></a>
+    <a class="brand" href="/"><img src="/_site/favicon.svg?v=<!--ASSET_V-->" alt="" /><span>aproxy</span></a>
 
     <form class="url-form" id="urlForm" autocomplete="off">
       <input
@@ -44,8 +45,10 @@
   <main class="welcome" id="welcome">
 
     <section class="hero">
-      <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+      <canvas class="globe" id="globe" aria-hidden="true"></canvas>
+      <div class="globe-fade" aria-hidden="true"></div>
       <div class="container hero-inner">
+        <div class="hero-copy">
         <span class="badge anim" style="--d:0"><span class="dot"></span>Gratuit · Sans inscription · Chiffré</span>
         <h1 class="hero-title">
           <span class="line"><span style="--d:1">Naviguez librement.</span></span>
@@ -81,6 +84,7 @@
         <p class="hero-note anim" style="--d:6">
           En utilisant aproxy, vous acceptez les <a href="/conditions">conditions d'utilisation</a>.
         </p>
+        </div>
       </div>
       <div class="scroll-hint" aria-hidden="true"><span></span></div>
     </section>
@@ -288,6 +292,6 @@
        modules : ils posent les globales $scramjet et $scramjetController). -->
   <script src="/scramjet/scramjet.js"></script>
   <script src="/controller/controller.api.js"></script>
-  <script type="module" src="/proxy-client.js"></script>
+  <script type="module" src="/proxy-client.js?v=<!--ASSET_V-->"></script>
 </body>
 </html>

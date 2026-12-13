@@ -57,8 +57,12 @@ a { color: inherit; }
 
 /* ---------- Animations ---------- */
 @keyframes rise {
-  from { opacity: 0; transform: translateY(28px); filter: blur(6px); }
-  to { opacity: 1; transform: none; filter: none; }
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade-in {
+  to { opacity: 1; }
 }
 
 @keyframes line-up {
@@ -72,21 +76,6 @@ a { color: inherit; }
 
 @keyframes spin-angle {
   to { --angle: 360deg; }
-}
-
-@keyframes drift-a {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(8vw, 6vh) scale(1.15); }
-}
-
-@keyframes drift-b {
-  0%, 100% { transform: translate(0, 0) scale(1.1); }
-  50% { transform: translate(-10vw, 4vh) scale(0.9); }
-}
-
-@keyframes drift-c {
-  0%, 100% { transform: translate(0, 0) scale(0.9); }
-  50% { transform: translate(4vw, -6vh) scale(1.2); }
 }
 
 @keyframes marquee {
@@ -344,53 +333,27 @@ body.app { height: 100vh; overflow: hidden; }
   overflow: hidden;
 }
 
-.aurora { position: absolute; inset: 0; pointer-events: none; }
-
-.aurora span {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.55;
-}
-
-.aurora span:nth-child(1) {
-  width: 46vw;
-  height: 46vw;
-  top: -18vw;
-  left: -8vw;
-  background: radial-gradient(circle, rgba(255, 45, 61, 0.55), transparent 65%);
-  animation: drift-a 18s ease-in-out infinite;
-}
-
-.aurora span:nth-child(2) {
-  width: 38vw;
-  height: 38vw;
-  top: -10vw;
-  right: -10vw;
-  background: radial-gradient(circle, rgba(255, 106, 61, 0.4), transparent 65%);
-  animation: drift-b 22s ease-in-out infinite;
-}
-
-.aurora span:nth-child(3) {
-  width: 30vw;
-  height: 30vw;
-  bottom: -14vw;
-  left: 35vw;
-  background: radial-gradient(circle, rgba(180, 0, 30, 0.45), transparent 65%);
-  animation: drift-c 26s ease-in-out infinite;
-}
-
-.hero::before {
-  content: "";
+/* Globe en points (dessiné par globe.js) */
+.globe {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+  width: 100%;
+  height: 100%;
+  display: block;
   pointer-events: none;
+  opacity: 0;
+  animation: fade-in 1.8s var(--ease-out) 0.25s forwards;
+}
+
+/* Assombrit la zone du texte pour le garder lisible, fond fondu en bas.
+   Mobile et tablette : texte en haut, globe en dessous. */
+.globe-fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(10, 10, 11, 0.7) 0%, rgba(10, 10, 11, 0.35) 45%, transparent 65%),
+    linear-gradient(180deg, transparent 85%, var(--bg));
 }
 
 .hero-inner { position: relative; text-align: center; }
@@ -490,6 +453,27 @@ body.app { height: 100vh; overflow: hidden; }
 .hero-note { margin-top: 22px; color: var(--muted); font-size: 12.5px; }
 
 .hero-note a { color: var(--text); }
+
+/* Ordinateur : texte à gauche, globe à droite (positionné par globe.js) */
+@media (min-width: 1000px) {
+  .hero-inner { text-align: left; }
+  .hero-copy { max-width: 560px; }
+  .hero-title { margin: 26px 0 22px; font-size: clamp(52px, 5.6vw, 84px); }
+  .hero-copy .lead { margin: 0; }
+  .hero-copy .hero-form { margin: 40px 0 20px; }
+  .hero-copy .suggestions { justify-content: flex-start; }
+  .globe-fade {
+    background:
+      linear-gradient(90deg, rgba(10, 10, 11, 0.92) 0%, rgba(10, 10, 11, 0.6) 38%, transparent 58%),
+      linear-gradient(180deg, transparent 85%, var(--bg));
+  }
+}
+
+/* Mobile et tablette : texte en haut, globe entier en dessous */
+@media (max-width: 999px) {
+  .welcome .hero { align-items: flex-start; padding-bottom: calc(min(88vw, 560px) + 90px); }
+  .scroll-hint { display: none; }
+}
 
 .scroll-hint {
   position: absolute;
@@ -856,14 +840,11 @@ body.app { height: 100vh; overflow: hidden; }
   position: absolute;
   top: -20vw;
   left: 50%;
-  width: 70vw;
-  height: 50vw;
-  margin-left: -35vw;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 45, 61, 0.18), transparent 65%);
-  filter: blur(60px);
+  width: 80vw;
+  height: 55vw;
+  margin-left: -40vw;
+  background: radial-gradient(closest-side, rgba(255, 45, 61, 0.16), transparent);
   pointer-events: none;
-  animation: drift-a 24s ease-in-out infinite;
 }
 
 .page-hero { position: relative; padding: 100px 0 40px; text-align: center; }

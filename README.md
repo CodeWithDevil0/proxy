@@ -61,7 +61,7 @@ Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 │   ├── mentions-legales.html # /mentions-legales
 │   └── partials/             # header.html, footer.html communs
 ├── public/
-│   ├── _site/                # site.css, motion.js, favicon.svg
+│   ├── _site/                # site.css, motion.js, globe.js, favicon.svg
 │   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
 │   ├── sw.js                 # Service Worker (servi à la racine, scope /)
 │   └── unblocker-client.js   # script client patché du chemin unblocker
@@ -84,7 +84,7 @@ directement depuis `node_modules`.
 |---|---|
 | `/` | interface + page d'accueil |
 | `/guide`, `/a-propos`, `/conditions`, `/confidentialite`, `/mentions-legales` | pages de contenu |
-| `/_site/*` | CSS, animations et logo |
+| `/_site/*` | CSS, animations, globe et logo (compressés, cache 1 an avec `?v=`) |
 | `/robots.txt`, `/sitemap.xml` | robots exclut `/proxy/`, `/~/sj/`, `/wisp/` et les URL `__cpo`/`__cpa` |
 | `/~/sj/<controllerId>/<frameId>/<url>` | pages proxifiées (servies par le Service Worker) |
 | `/sw.js` | Service Worker, `Cache-Control: no-store` |
@@ -158,6 +158,31 @@ compte Render.
 animée, barre de lecture). Chaque page ajoute la classe `js` dans `<head>` avant
 d'afficher quoi que ce soit, pour éviter un flash. Tout le mouvement est coupé
 si le système demande moins d'animations (`prefers-reduced-motion`).
+
+Le fond de l'accueil est un globe en points dessiné par `public/_site/globe.js`
+(canvas 2D, sans dépendance) : continents en points rouges, liaisons en
+pointillés « Vous → aproxy → sites ». Les positions des nœuds sont décoratives.
+Sur ordinateur, le globe est à droite du texte ; sur mobile, il est sous le
+formulaire. L'animation s'arrête quand le globe sort de l'écran, quand un site
+est ouvert dans le proxy ou quand l'onglet est caché. Une image coûte environ
+2 ms de dessin.
+
+## Performances
+
+- **Compression** : `server.js` compresse en brotli (ou gzip selon le
+  navigateur) les pages, `/_site/*`, `proxy-client.js` et les bundles
+  Scramjet/epoxy. Chaque fichier n'est compressé qu'une fois, puis gardé en
+  mémoire (48 Mo maximum). Mesure locale : 2,6 Mo bruts deviennent 0,96 Mo
+  transférés (−63 %), dont `epoxy/index.mjs` qui passe de 1,7 Mo à 675 Ko.
+- **Cache navigateur** :
+  - Les pages appellent leurs fichiers avec `?v=<empreinte>`, calculée au
+    démarrage à partir de leur contenu ; ces URL sont en cache un an
+    (`immutable`), et l'empreinte change d'elle-même au déploiement suivant.
+  - Les bundles Scramjet, controller et epoxy, épinglés, sont en cache un jour.
+  - Les pages HTML sont en `no-cache` (revalidation à chaque visite).
+  - `sw.js` est en `no-store`.
+- Les grands halos flous animés (`filter: blur` sur des calques plein écran),
+  coûteux pour le GPU, ont été retirés.
 
 ## Versions épinglées — ne pas mettre à jour à l'aveugle
 
