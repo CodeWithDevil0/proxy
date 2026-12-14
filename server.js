@@ -185,7 +185,16 @@ async function renderView(file) {
 // au démarrage : elle change dès qu'un de ces fichiers change.
 function computeAssetVersion() {
   const h = crypto.createHash("sha1");
-  for (const f of ["_site/site.css", "_site/motion.js", "_site/globe.js", "_site/favicon.svg", "proxy-client.js"]) {
+  for (const f of [
+    "_site/site.css",
+    "_site/motion.js",
+    "_site/globe.js",
+    "_site/favicon.svg",
+    "_site/favicon-32x32.png",
+    "_site/logotext.png",
+    "_site/logo-mark.png",
+    "proxy-client.js",
+  ]) {
     try {
       h.update(fs.readFileSync(path.join(__dirname, "public", f)));
     } catch (e) {
@@ -228,11 +237,15 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".wasm": "application/wasm",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
   ".map": "application/json; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
 };
 const COMPRESS_MIN_BYTES = 1024;
+// Formats déjà compressés : brotli/gzip n'y gagnent rien.
+const NO_COMPRESS = new Set([".png"]);
 const COMPRESSED_CACHE_MAX = 48 * 1024 * 1024;
 const compressedCache = new Map(); // clé -> Promise<Buffer>
 let compressedBytes = 0;
@@ -299,11 +312,12 @@ function serveStatic(rootDir, cacheControl) {
     }
     const file = path.resolve(root, "." + rel);
     if (!file.startsWith(root + path.sep)) return next();
-    const type = MIME[path.extname(file).toLowerCase()];
+    const ext = path.extname(file).toLowerCase();
+    const type = MIME[ext];
     if (!type) return next();
     fs.stat(file, (err, stat) => {
       if (err || !stat.isFile()) return next();
-      const enc = stat.size >= COMPRESS_MIN_BYTES ? pickEncoding(req) : "";
+      const enc = stat.size >= COMPRESS_MIN_BYTES && !NO_COMPRESS.has(ext) ? pickEncoding(req) : "";
       const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}${enc ? "-" + enc : ""}"`;
       res.setHeader("Content-Type", type);
       res.setHeader("Cache-Control", cacheControl(req));
@@ -905,6 +919,13 @@ app.get("/proxy/client/unblocker-client.js", (req, res) => {
 });
 
 // Route de santé pour Render / monitors
+// /favicon.ico : demandé d'office par les navigateurs et les robots, même sans
+// <link rel="icon">. On sert le PNG 32x32 (accepté sous ce nom partout).
+app.get("/favicon.ico", (req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.type("image/png").sendFile(path.join(__dirname, "public", "_site", "favicon-32x32.png"));
+});
+
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });

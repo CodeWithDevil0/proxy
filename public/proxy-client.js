@@ -49,7 +49,9 @@ function clearError() {
   errorBar.classList.remove("visible");
 }
 
-const SEARCH_URL = "https://www.google.com/search?q=";
+// DuckDuckGo plutot que Google : Google repond par un captcha aux IP de
+// datacenter (Render).
+const SEARCH_URL = "https://duckduckgo.com/?q=";
 
 // Un nom d'hote "ouvrable" : localhost, IPv4, IPv6 entre crochets, ou des
 // etiquettes separees par des points dont la derniere ressemble a une
@@ -65,7 +67,7 @@ function looksLikeHost(hostname) {
 }
 
 // Adresse -> URL a ouvrir. Tout ce qui n'est pas une adresse (pas
-// d'extension de domaine, espaces...) devient une recherche Google.
+// d'extension de domaine, espaces...) devient une recherche DuckDuckGo.
 function normalizeUrl(raw) {
   const value = (raw || "").trim();
   if (!value) return null;

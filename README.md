@@ -61,7 +61,7 @@ Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 │   ├── mentions-legales.html # /mentions-legales
 │   └── partials/             # header.html, footer.html communs
 ├── public/
-│   ├── _site/                # site.css, motion.js, globe.js, favicon.svg
+│   ├── _site/                # site.css, motion.js, globe.js, logotext.png, logo-mark.png, favicon-32x32.png
 │   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
 │   ├── sw.js                 # Service Worker (servi à la racine, scope /)
 │   └── unblocker-client.js   # script client patché du chemin unblocker
@@ -84,7 +84,8 @@ directement depuis `node_modules`.
 |---|---|
 | `/` | interface + page d'accueil |
 | `/guide`, `/a-propos`, `/conditions`, `/confidentialite`, `/mentions-legales` | pages de contenu |
-| `/_site/*` | CSS, animations, globe et logo (compressés, cache 1 an avec `?v=`) |
+| `/_site/*` | CSS, animations, globe, logos PNG et favicon (cache 1 an avec `?v=`) |
+| `/favicon.ico` | favicon 32x32 (PNG) |
 | `/robots.txt`, `/sitemap.xml` | robots exclut `/proxy/`, `/~/sj/`, `/wisp/` et les URL `__cpo`/`__cpa` |
 | `/~/sj/<controllerId>/<frameId>/<url>` | pages proxifiées (servies par le Service Worker) |
 | `/sw.js` | Service Worker, `Cache-Control: no-store` |

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0a0a0b" />
   <title>aproxy — Proxy web gratuit, rapide et chiffré</title>
   <meta name="description" content="aproxy est un proxy web gratuit et sans inscription : ouvrez n'importe quel site depuis nos serveurs, sans exposer votre adresse IP. Compatible YouTube, Twitch et Wikipédia." />
-  <link rel="icon" href="/_site/favicon.svg?v=<!--ASSET_V-->" type="image/svg+xml" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/_site/favicon-32x32.png?v=<!--ASSET_V-->" />
   <link rel="stylesheet" href="/_site/site.css?v=<!--ASSET_V-->" />
   <script>document.documentElement.classList.add("js");</script>
   <script src="/_site/motion.js?v=<!--ASSET_V-->" defer></script>
@@ -17,7 +17,12 @@
 
   <!-- Barre de navigation du proxy -->
   <header class="navbar">
-    <a class="brand" href="/"><img src="/_site/favicon.svg?v=<!--ASSET_V-->" alt="" /><span>aproxy</span></a>
+    <a class="brand" href="/">
+      <picture>
+        <source media="(max-width: 520px)" srcset="/_site/logo-mark.png?v=<!--ASSET_V-->" width="135" height="96" />
+        <img class="brand-logo" src="/_site/logotext.png?v=<!--ASSET_V-->" width="482" height="111" alt="aproxy" />
+      </picture>
+    </a>
 
     <form class="url-form" id="urlForm" autocomplete="off">
       <input

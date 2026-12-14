@@ -127,11 +127,35 @@ a { color: inherit; }
   text-decoration: none;
   white-space: nowrap;
   user-select: none;
+  flex-shrink: 0;
+  line-height: 0;
 }
 
-.brand img { width: 28px; height: 28px; display: block; transition: transform 0.6s var(--ease-out); }
+/* Logo texte (logotext.png, 482x111) : la hauteur fixe la taille, la largeur
+   suit le ratio. L'image fait ~3,7x la hauteur affichée : nette en Retina. */
+.brand picture { display: block; }
+.brand-logo {
+  display: block;
+  height: 30px;
+  width: auto;
+  max-width: 100%;
+  transition: opacity 0.25s var(--ease-out), transform 0.6s var(--ease-out);
+}
 
-.brand:hover img { transform: rotate(-12deg) scale(1.08); }
+.brand:hover .brand-logo { opacity: 0.88; transform: scale(1.03); }
+
+.site-footer .brand-logo { height: 34px; }
+
+@media (max-width: 640px) {
+  .brand-logo { height: 24px; }
+  .site-footer .brand-logo { height: 28px; }
+}
+
+/* Barre du proxy sur petit écran : symbole seul (logo-mark.png, 135x96),
+   pour laisser la place au champ d'adresse. */
+@media (max-width: 520px) {
+  .navbar .brand-logo { height: 28px; }
+}
 
 /* ---------- Boutons ---------- */
 .btn {
