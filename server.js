@@ -109,6 +109,63 @@ function adsenseSlot() {
 }
 
 // ---------------------------------------------------------------------------
+// Adsterra — zones de l'éditeur aproxy.art (codes publics, visibles dans les
+// pages). Rien n'est chargé avant le consentement du visiteur : la décision et
+// le placement sont dans public/_site/ads.js.
+//   - bannières : une iframe par bannière (/_site/slot/<taille>), car le code
+//     Adsterra lit la globale atOptions ; isolées, elles ne se mélangent pas ;
+//   - native    : script + conteneur posés dans la page d'accueil ;
+//   - popunder  : uniquement sur /mail.
+// Jamais dans les pages proxifiées. ADS=off désactive tout.
+// ---------------------------------------------------------------------------
+const ADS_ENABLED = (process.env.ADS || "").trim().toLowerCase() !== "off";
+const ADSTERRA = {
+  native: {
+    src: "https://bauval.org/21/74cf40fb12dd201e6f961044a0191eec",
+    container: "container-74cf40fb12dd201e6f961044a0191eec",
+  },
+  popunder: "https://abscloud.org/1/6b78f19d4c837a7565ca795984b9d567",
+  bannerScript: "https://bauval.org/22/",
+  banners: {
+    "728x90": { key: "456616ac1206de6fdb9b0507ec312da8", width: 728, height: 90 },
+    "320x50": { key: "f952aee3a14504586f1e865542039250", width: 320, height: 50 },
+    "300x250": { key: "540a1bf83665f6f7c7b4c7b3e6ccb809", width: 300, height: 250 },
+  },
+};
+
+// Config lue par ads.js, posée dans <head> de chaque page du site.
+function adsHead(file) {
+  if (!ADS_ENABLED) return "";
+  const cfg = {
+    native: ADSTERRA.native,
+    popunder: file === "mail.html" ? ADSTERRA.popunder : "",
+    banners: Object.keys(ADSTERRA.banners),
+  };
+  return (
+    `<script>window.APROXY_ADS = ${JSON.stringify(cfg).replace(/</g, "\\u003c")};</script>\n` +
+    `  <script src="/_site/ads.js?v=${ASSET_VERSION}" defer></script>`
+  );
+}
+
+// Page servie dans l'iframe d'une bannière : le code Adsterra d'origine, seul.
+function adsterraSlotPage(banner) {
+  const options = JSON.stringify({
+    key: banner.key,
+    format: "iframe",
+    height: banner.height,
+    width: banner.width,
+    params: {},
+  });
+  return (
+    `<!DOCTYPE html>\n<html><head><meta charset="utf-8" /><meta name="robots" content="noindex" />` +
+    `<style>html,body{margin:0;padding:0;overflow:hidden;background:transparent}</style></head><body>\n` +
+    `<script>atOptions = ${options};</script>\n` +
+    `<script data-cfasync="false" src="${ADSTERRA.bannerScript}${banner.key}"></script>\n` +
+    `</body></html>\n`
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Pages du site (views/) : rendues côté serveur pour insérer l'en-tête, le pied
 // de page, les balises AdSense et les informations légales.
 //   SITE_OWNER      = nom de l'éditeur (mentions légales, confidentialité)
@@ -163,6 +220,7 @@ async function renderView(file) {
   const vars = {
     ADSENSE_HEAD: adsenseHead(),
     ADSENSE_SLOT: adsenseSlot(),
+    ADS_HEAD: adsHead(file),
     SITE_OWNER: SITE_OWNER ? escapeHtml(SITE_OWNER) : todo("SITE_OWNER"),
     SITE_CONTACT: SITE_CONTACT
       ? `<a href="mailto:${escapeHtml(SITE_CONTACT)}">${escapeHtml(SITE_CONTACT)}</a>`
@@ -180,7 +238,7 @@ async function renderView(file) {
     .replace("<!--SITE_HEADER-->", header)
     .replace("<!--SITE_FOOTER-->", footer)
     .replace(
-      /<!--(ADSENSE_HEAD|ADSENSE_SLOT|SITE_OWNER|SITE_CONTACT|SITE_SOURCE|FOOTER_SOURCE|YEAR|ASSET_V)-->/g,
+      /<!--(ADSENSE_HEAD|ADSENSE_SLOT|ADS_HEAD|SITE_OWNER|SITE_CONTACT|SITE_SOURCE|FOOTER_SOURCE|YEAR|ASSET_V)-->/g,
       (m, k) => vars[k]
     );
 }
@@ -197,7 +255,9 @@ function computeAssetVersion() {
     "_site/favicon-32x32.png",
     "_site/logotext.png",
     "_site/logo-mark.png",
+    "_site/ads.js",
     "proxy-client.js",
+    "mail-client.js",
   ]) {
     try {
       h.update(fs.readFileSync(path.join(__dirname, "public", f)));
@@ -1020,6 +1080,19 @@ app.get("/ads.txt", (req, res) => {
   res.type("text/plain").send(`google.com, ${ADSENSE_CLIENT.slice(3)}, DIRECT, f08c47fec0942fa0\n`);
 });
 
+// Bannières Adsterra : une page par taille, chargée en iframe par ads.js.
+app.get("/_site/slot/:size", (req, res, next) => {
+  const banner =
+    ADS_ENABLED && Object.prototype.hasOwnProperty.call(ADSTERRA.banners, req.params.size)
+      ? ADSTERRA.banners[req.params.size]
+      : null;
+  if (!banner) return next();
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.setHeader("X-Robots-Tag", "noindex");
+  res.send(adsterraSlotPage(banner));
+});
+
 // Fichiers statiques (public/*) : scripts du proxy et /_site/ (CSS, JS, logo).
 // Les pages les appellent avec ?v=<empreinte> : mis en cache un an, et l'URL
 // change d'elle-même au prochain déploiement qui modifie un fichier.
@@ -1037,6 +1110,7 @@ const server = app.listen(PORT, () => {
   console.log(
     `  AdSense      : ${ADSENSE_CLIENT ? ADSENSE_CLIENT + (ADSENSE_SLOT ? " / bloc " + ADSENSE_SLOT : " (annonces auto)") : "désactivé"}`
   );
+  console.log(`  Adsterra     : ${ADS_ENABLED ? "actif (après consentement)" : "désactivé (ADS=off)"}`);
   console.log(
     `  Pages légales: ${SITE_OWNER} / ${SITE_CONTACT} / source ${SITE_SOURCE_URL || "sur demande"}`
   );

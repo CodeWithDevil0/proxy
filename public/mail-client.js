@@ -102,7 +102,11 @@
     showError("");
     setBusy(true);
     try {
-      const data = await request("/api/mailboxes", { method: "POST" });
+      const creating = request("/api/mailboxes", { method: "POST" });
+      // Publicité 300x250 pendant la création, si le visiteur l'a acceptée (_site/ads.js).
+      const data = window.aproxyAds
+        ? await window.aproxyAds.interstitial(creating, { label: "Création de ta boîte…" })
+        : await creating;
       token = data.token;
       sessionStorage.setItem(TOKEN_KEY, token);
       currentAddress = data.address;

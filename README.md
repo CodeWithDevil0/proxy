@@ -95,7 +95,32 @@ directement depuis `node_modules`.
 | `wss://<host>/wisp/` | relais TCP Wisp (upgrade WebSocket) |
 | `/proxy/<url>`, `/<chemin>?__cpo=…` | chemin unblocker |
 | `/health` | `{"status":"ok"}` |
+| `/_site/slot/<taille>` | page de bannière Adsterra (`728x90`, `320x50`, `300x250`), chargée en iframe |
 | `/ads.txt` | ligne AdSense si `ADSENSE_CLIENT` est défini, sinon 404 |
+
+## Publicité Adsterra
+
+Active par défaut ; `ADS=off` la coupe entièrement. Les zones (codes publics de
+l'éditeur `aproxy.art`) sont dans l'objet `ADSTERRA` de `server.js`.
+
+| Format | Où | Comment |
+|---|---|---|
+| Bannière 728x90 / 320x50 | accueil, sous le défilant | `728x90` à partir de 768 px de large, `320x50` en dessous |
+| Native | accueil, avant la FAQ | script + conteneur posés dans la page |
+| Bannière 300x250 | `/mail`, fenêtre de 5 s au clic sur « Créer une adresse » | `aproxyAds.interstitial()` appelée par `mail-client.js` |
+| Popunder | `/mail` uniquement | régler la fréquence (1 par 24 h) dans Adsterra |
+
+- `server.js` remplace `<!--ADS_HEAD-->` (toutes les pages) par la config
+  `window.APROXY_ADS` et `public/_site/ads.js`.
+- Chaque bannière tourne dans une iframe `/_site/slot/<taille>` qui contient le
+  code Adsterra d'origine : leur globale `atOptions` ne se mélange pas d'une
+  bannière à l'autre.
+- **Rien n'est chargé avant le consentement.** `ads.js` affiche un bandeau
+  Accepter / Refuser ; le choix est gardé 6 mois dans `localStorage`
+  (`aproxy.adsConsent`). Le lien « Gérer les cookies » du pied de page le
+  rouvre. Sans accord, la fenêtre de `/mail` est sautée.
+- Jamais de publicité dans les pages proxifiées : les zones sont dans `#welcome`,
+  masqué pendant la navigation, et le popunder n'est pas sur l'accueil.
 
 ## Google AdSense
 

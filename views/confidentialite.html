@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Politique de confidentialité — aproxy</title>
-  <meta name="description" content="Quelles données aproxy traite, pourquoi, combien de temps, et comment exercer vos droits. Cookies et publicité Google." />
+  <meta name="description" content="Quelles données aproxy traite, pourquoi, combien de temps, et comment exercer vos droits. Cookies et publicité." />
   <link rel="icon" type="image/png" sizes="32x32" href="/_site/favicon-32x32.png?v=<!--ASSET_V-->" />
   <link rel="stylesheet" href="/_site/site.css?v=<!--ASSET_V-->" />
   <script>document.documentElement.classList.add("js");</script>
   <script src="/_site/motion.js?v=<!--ASSET_V-->" defer></script>
   <!--ADSENSE_HEAD-->
+  <!--ADS_HEAD-->
 </head>
 <body class="page">
   <!--SITE_HEADER-->
@@ -90,36 +91,36 @@
         supprimant les données du site aproxy.art dans les réglages de votre navigateur.
       </p>
 
-      <h2>4. Publicité et cookies Google</h2>
+      <h2 id="publicite">4. Publicité et cookies</h2>
       <p>
-        Les pages d'aproxy affichent des annonces fournies par Google AdSense. Aucune annonce
-        n'est injectée dans les sites consultés via le proxy.
+        Les pages d'aproxy (accueil et boîte e-mail temporaire) affichent des annonces fournies
+        par la régie Adsterra. Aucune annonce n'est injectée dans les sites consultés via le
+        proxy.
       </p>
       <ul>
         <li>
-          Des fournisseurs tiers, y compris Google, utilisent des cookies pour diffuser des
-          annonces en fonction de vos visites antérieures sur aproxy ou sur d'autres sites.
+          Les annonces ne sont chargées qu'après votre accord, donné dans le bandeau affiché lors
+          de votre première visite. Si vous refusez, aucun script publicitaire n'est chargé.
         </li>
         <li>
-          Les cookies publicitaires permettent à Google et à ses partenaires d'adapter les
-          annonces diffusées en fonction de votre navigation sur aproxy et/ou d'autres sites.
+          Avec votre accord, Adsterra et ses partenaires peuvent déposer ou lire des cookies et des
+          identifiants sur votre appareil pour afficher les annonces, limiter leur répétition,
+          mesurer leur audience et lutter contre la fraude.
         </li>
         <li>
-          Lors de votre première visite depuis l'Espace économique européen, le Royaume-Uni ou la
-          Suisse, un message de consentement géré par Google vous permet d'accepter ou de refuser
-          ces cookies. Sans consentement, seules des annonces non personnalisées peuvent être
-          affichées.
+          Sur la page de boîte e-mail temporaire, une annonce s'affiche quelques secondes pendant
+          la création de l'adresse, et une annonce peut s'ouvrir dans un nouvel onglet.
         </li>
         <li>
-          Vous pouvez désactiver la publicité personnalisée dans les
-          <a href="https://adssettings.google.com" rel="noopener">paramètres des annonces Google</a>,
-          ou les cookies de nombreux tiers sur
+          Vous pouvez changer d'avis à tout moment avec le lien « Gérer les cookies » en bas de
+          chaque page. Votre choix est enregistré dans le stockage local de votre navigateur
+          (clé <code>aproxy.adsConsent</code>) et vous est redemandé après 6 mois.
+        </li>
+        <li>
+          Le traitement des données par Adsterra est décrit dans la politique de confidentialité
+          publiée sur <a href="https://adsterra.com" rel="noopener">adsterra.com</a>. Vous pouvez
+          aussi refuser les cookies de nombreux tiers sur
           <a href="https://www.youronlinechoices.com/fr/" rel="noopener">youronlinechoices.com</a>.
-        </li>
-        <li>
-          Pour en savoir plus :
-          <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">comment
-          Google utilise les données lorsque vous utilisez les sites de ses partenaires</a>.
         </li>
       </ul>
 
@@ -127,8 +128,8 @@
       <p>
         Les données des boîtes temporaires transitent par Resend et sont stockées dans la base
         PostgreSQL configurée par aproxy. Les données techniques sont aussi traitées par Render
-        et, pour la publicité, par Google. Ces prestataires peuvent traiter des données aux
-        États-Unis ; ces transferts
+        et, pour la publicité, par Adsterra et ses partenaires. Ces prestataires peuvent traiter
+        des données hors de l'Union européenne, notamment aux États-Unis ; ces transferts
         sont encadrés par les mécanismes prévus par le RGPD (décision d'adéquation EU-US Data
         Privacy Framework ou clauses contractuelles types de la Commission européenne).
       </p>
@@ -143,7 +144,8 @@
             <tr><td>Cookies du mode de compatibilité</td><td>24 heures d'inactivité au plus, effacés aussi au redémarrage du serveur</td></tr>
             <tr><td>Boîtes temporaires et messages stockés par aproxy</td><td>24 heures après la création de la boîte</td></tr>
             <tr><td>Cookie de session <code>__apx_sid</code></td><td>Jusqu'à la fermeture du navigateur</td></tr>
-            <tr><td>Cookies publicitaires Google</td><td>Selon la politique de Google (la CNIL recommande 13 mois maximum)</td></tr>
+            <tr><td>Cookies et identifiants publicitaires (Adsterra et partenaires)</td><td>Selon leurs politiques (la CNIL recommande 13 mois maximum)</td></tr>
+            <tr><td>Votre choix sur la publicité (<code>aproxy.adsConsent</code>)</td><td>6 mois, puis il vous est redemandé</td></tr>
             <tr><td>Échanges par e-mail</td><td>Le temps de traiter votre demande</td></tr>
           </tbody>
         </table>
