@@ -10,7 +10,9 @@
 //   native : bloc natif (un seul par page)
 // Bannières : iframe /_site/slot/<taille>. Popunder : seulement si la config
 // en fournit un (page /mail).
-// API pour les autres scripts : window.aproxyAds.interstitial(promesse).
+// API pour les autres scripts : window.aproxyAds.interstitial(promesse),
+// appelée par mail-client.js (création de boîte) et proxy-client.js (URL ou
+// recherche envoyée).
 (() => {
   const cfg = window.APROXY_ADS;
   if (!cfg) return;

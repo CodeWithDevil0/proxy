@@ -178,8 +178,16 @@ async function navigate(rawUrl) {
   welcome.classList.add("hidden");
   setLoading(true, "Connexion au tunnel…");
 
+  const ready = ensureReady();
+  // Publicite 300x250 par-dessus la page pendant 5 s, si le visiteur l'a
+  // acceptee (_site/ads.js). Le site se charge derriere en meme temps ; en cas
+  // d'echec du proxy, la fenetre se ferme aussitot.
+  if (window.aproxyAds) {
+    window.aproxyAds.interstitial(ready, { label: "Ouverture du site…" }).catch(function () {});
+  }
+
   try {
-    await ensureReady();
+    await ready;
   } catch (err) {
     setLoading(false);
     showError("Proxy indisponible : " + err.message);

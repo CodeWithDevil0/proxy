@@ -14,6 +14,20 @@ Il regroupe trois services :
 Toutes les variables d'environnement sont récapitulées dans
 [Variables d'environnement](#variables-denvironnement).
 
+### Tableaux de bord
+
+Accès réservés au compte du propriétaire (connexion requise).
+
+| Service | Rôle | Lien |
+|---|---|---|
+| GitHub | dépôt déployé (`main`) | [CodeWithDevil0/proxy](https://github.com/CodeWithDevil0/proxy) |
+| Render | déploiements, logs, variables d'environnement | [srv-dcdvamg473hc73a1qkk0](https://dashboard.render.com/web/srv-dcdvamg473hc73a1qkk0/deploys) |
+| Hostinger | DNS de `aproxy.art` (MX, enregistrements Resend) | [DNS aproxy.art](https://hpanel.hostinger.com/domain/aproxy.art/dns?tab=dns_records) |
+| Resend | domaine de réception, webhook, clés API | [Domains](https://resend.com/domains) |
+| Neon | base PostgreSQL `pmail`, branche `production` | [br-calm-shape-bjmxli7r](https://console.neon.tech/app/projects/flat-cell-56282949/branches/br-calm-shape-bjmxli7r?database=neondb) |
+| Adsterra | statistiques et zones publicitaires | [Stats](https://beta.publishers.adsterra.com/stats) |
+| Google AdSense | site `aproxy.art` | [AdSense](https://adsense.google.com/adsense/u/0/pub-5813643906985183/sites/detail/url=aproxy.art) |
+
 Deux chemins de proxy cohabitent dans le même service.
 
 ## 1. Scramjet — `/~/sj/<controllerId>/<frameId>/<url>` (chemin par défaut)
@@ -172,6 +186,7 @@ l'éditeur `aproxy.art`) sont dans l'objet `ADSTERRA` de `server.js`.
 | Native | accueil, avant la FAQ | script + conteneur posés dans la page |
 | Bannière 160x600 | accueil, colonne gauche de la FAQ (sous le titre, reste visible au défilement) | au-dessus de 900 px de large seulement ; pour la retirer, mettre en commentaire la ligne `data-ad-slot="skyscraper"` de `views/index.html` |
 | Bannière 300x250 | `/mail`, fenêtre de 5 s au clic sur « Créer une adresse » | `aproxyAds.interstitial()` appelée par `mail-client.js` |
+| Bannière 300x250 | accueil et barre du proxy, fenêtre de 5 s à chaque URL ou recherche envoyée (formulaires, suggestions) | `aproxyAds.interstitial()` appelée par `navigate()` de `proxy-client.js` ; le site se charge derrière pendant ce temps, et la fenêtre se ferme aussitôt si le proxy échoue |
 | Popunder | `/mail` uniquement | régler la fréquence (1 par 24 h) dans Adsterra |
 
 - `server.js` remplace `<!--ADS_HEAD-->` (toutes les pages) par la config
@@ -182,7 +197,7 @@ l'éditeur `aproxy.art`) sont dans l'objet `ADSTERRA` de `server.js`.
 - **Rien n'est chargé avant le consentement.** `ads.js` affiche un bandeau
   Accepter / Refuser ; le choix est gardé 6 mois dans `localStorage`
   (`aproxy.adsConsent`). Le lien « Gérer les cookies » du pied de page le
-  rouvre. Sans accord, la fenêtre de `/mail` est sautée.
+  rouvre. Sans accord, les fenêtres de pub (`/mail` et navigation) sont sautées.
 - Jamais de publicité dans les pages proxifiées : les zones sont dans `#welcome`,
   masqué pendant la navigation, et le popunder n'est pas sur l'accueil.
 
