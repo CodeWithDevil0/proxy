@@ -801,6 +801,8 @@ body.app { height: 100vh; overflow: hidden; }
 
 .apx-ad[data-ad-slot="native"].is-filled { display: block; }
 
+.apx-ad-sky.is-filled { justify-content: flex-start; padding: 28px 0 0; }
+
 .apx-ad-frame { display: block; max-width: 100%; border: 0; background: transparent; }
 
 .apx-consent {

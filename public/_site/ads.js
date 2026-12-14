@@ -6,6 +6,7 @@
 // Zones posées dans les pages : <div class="apx-ad" data-ad-slot="...">
 //   banner : 728x90 sur grand écran, 320x50 sinon
 //   box    : 300x250
+//   skyscraper : 160x600, au-dessus de 900 px de large seulement
 //   native : bloc natif (un seul par page)
 // Bannières : iframe /_site/slot/<taille>. Popunder : seulement si la config
 // en fournit un (page /mail).
@@ -63,6 +64,10 @@
     } else if (kind === "box") {
       if (!hasBanner("300x250")) return;
       slot.append(bannerFrame("300x250"));
+    } else if (kind === "skyscraper") {
+      // FAQ en deux colonnes seulement au-dessus de 900 px (site.css).
+      if (!hasBanner("160x600") || !window.matchMedia("(min-width: 901px)").matches) return;
+      slot.append(bannerFrame("160x600"));
     } else if (kind === "native") {
       if (!cfg.native || document.getElementById(cfg.native.container)) return;
       const container = document.createElement("div");

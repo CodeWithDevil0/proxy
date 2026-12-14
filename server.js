@@ -130,6 +130,7 @@ const ADSTERRA = {
     "728x90": { key: "456616ac1206de6fdb9b0507ec312da8", width: 728, height: 90 },
     "320x50": { key: "f952aee3a14504586f1e865542039250", width: 320, height: 50 },
     "300x250": { key: "540a1bf83665f6f7c7b4c7b3e6ccb809", width: 300, height: 250 },
+    "160x600": { key: "7599649819af71d50e30722dae597dbc", width: 160, height: 600 },
   },
 };
 

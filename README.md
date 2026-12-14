@@ -1,7 +1,18 @@
-# AnonProxy
+# aproxy (AnonProxy)
 
-Serveur proxy web (style CroxyProxy) en Node.js, avec interface frontend.
-Prêt à être déployé sur **Render.com**.
+Site [aproxy.art](https://aproxy.art) : un serveur Node.js/Express déployé sur
+**Render.com** depuis le dépôt GitHub `CodeWithDevil0/proxy`, branche `main`.
+
+Il regroupe trois services :
+
+| Service | Où | Section |
+|---|---|---|
+| Proxy web (Scramjet + Wisp, repli unblocker) | `/` | ci-dessous |
+| Boîtes e-mail temporaires (24 h) | `/mail` | [Boîtes e-mail temporaires](#boîtes-e-mail-temporaires) |
+| Publicité Adsterra, après consentement | accueil et `/mail` | [Publicité Adsterra](#publicité-adsterra) |
+
+Toutes les variables d'environnement sont récapitulées dans
+[Variables d'environnement](#variables-denvironnement).
 
 Deux chemins de proxy cohabitent dans le même service.
 
@@ -46,14 +57,60 @@ dans une `<iframe>`.
 
 Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 
+## Barre d'adresse : URL ou recherche
+
+`normalizeUrl()` dans `public/proxy-client.js` décide ce que devient la saisie :
+
+- `http://…` ou `https://…` : ouvert tel quel ;
+- un nom d'hôte plausible, sans espace (`youtube.com`, `fr.wikipedia.org/wiki/X`,
+  `localhost:8080`, une IPv4 ou une IPv6 entre crochets) : préfixé de `https://` ;
+- tout le reste (`chat mignon`, `minecraft`…) : recherche
+  `https://duckduckgo.com/?q=<saisie>`.
+
+Un hôte est reconnu s'il a au moins deux libellés et une extension en lettres
+(2 à 63) ou punycode (`xn--…`). DuckDuckGo plutôt que Google, car Google répond
+par un captcha aux IP de datacenter comme celle de Render.
+
+## Correctif YouTube : View Transitions désactivées
+
+Sur `youtube.com/watch`, l'onglet plantait (`STATUS_BREAKPOINT`) une dizaine de
+secondes après l'ouverture, dans Chrome 158 comme dans Edge 159, seulement à
+travers le proxy. Avec les symboles de Chrome, le crash a été localisé sur un
+`CHECK` du compositor :
+
+```
+cc::draw_property_utils::UpdateRenderTarget   (cc/trees/draw_property_utils.cc:792)
+CHECK(!resource_to_node.contains(node.view_transition_element_resource_id))
+```
+
+Le lecteur YouTube lance `document.startViewTransition()`. Dans l'iframe du
+proxy, Chromium se retrouve avec deux nœuds pour le même élément de transition
+et tue l'onglet.
+
+Correctif : `public/page-shim.js` retire `Document.prototype.startViewTransition`
+avant que les scripts de la page s'exécutent. YouTube détecte l'absence de l'API
+et change de vue sans animation. Le serveur sert ce fichier suivi du
+`controller.inject.js` d'origine sous `/controller/aproxy.inject.js`, et
+`proxy-client.js` le déclare comme `injectPath` : le controller le place en tête
+de chaque page proxifiée. Le nom finit par `inject.js` pour que Scramjet le
+masque dans les traces d'erreur de la page (`maskedfiles`).
+
+Pistes écartées pendant l'enquête (le crash persistait) : flag `sourcemaps`
+(désactivé quand même, il alourdit les gros scripts), MediaSource et décodage
+vidéo, pubs et modules du lecteur, flux de réponse, flags Scramjet, JIT V8,
+versions alpha de Scramjet 3.0.0 / controller 0.2.0.
+
 ## Structure du projet
 
 ```
 .
 ├── package.json              # dépendances + script "start"
-├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo, pages, AdSense
+├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo, pages, publicité
+├── mail.js                   # boîtes e-mail temporaires : API, webhook Resend, PostgreSQL
+├── .env.example              # variables de la partie mail (sans valeurs secrètes)
 ├── views/                    # pages rendues par le serveur (marqueurs <!--...--> remplacés)
 │   ├── index.html            # interface du proxy + page d'accueil (hero, FAQ…)
+│   ├── mail.html             # /mail
 │   ├── guide.html            # /guide
 │   ├── a-propos.html         # /a-propos
 │   ├── conditions.html       # /conditions
@@ -61,7 +118,8 @@ Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 │   ├── mentions-legales.html # /mentions-legales
 │   └── partials/             # header.html, footer.html communs
 ├── public/
-│   ├── _site/                # site.css, motion.js, globe.js, logotext.png, logo-mark.png, favicon-32x32.png
+│   ├── _site/                # site.css, motion.js, globe.js, ads.js, logotext.png, logo-mark.png, favicon-32x32.png
+│   ├── mail-client.js        # interface de /mail (création, actualisation toutes les 10 s)
 │   ├── page-shim.js          # correctif exécuté en tête de chaque page proxifiée (View Transitions)
 │   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
 │   ├── sw.js                 # Service Worker (servi à la racine, scope /)
@@ -84,7 +142,12 @@ directement depuis `node_modules`.
 | Route | Rôle |
 |---|---|
 | `/` | interface + page d'accueil |
+| `/mail` | boîte e-mail temporaire (`noindex`) |
 | `/guide`, `/a-propos`, `/conditions`, `/confidentialite`, `/mentions-legales` | pages de contenu |
+| `POST /api/mailboxes` | crée une boîte ; rend l'adresse et un jeton (1 création / 15 s par IP) |
+| `GET /api/mailboxes` | messages de la boîte (`Authorization: Bearer <jeton>`) |
+| `POST /api/webhooks/resend` | webhook Resend `email.received`, signature Svix vérifiée |
+| `/api/health` | `{"status":"ok","tempMail":"ready"}` ou `"setup-required"` |
 | `/_site/*` | CSS, animations, globe, logos PNG et favicon (cache 1 an avec `?v=`) |
 | `/favicon.ico` | favicon 32x32 (PNG) |
 | `/robots.txt`, `/sitemap.xml` | robots exclut `/proxy/`, `/~/sj/`, `/wisp/` et les URL `__cpo`/`__cpa` |
@@ -95,7 +158,7 @@ directement depuis `node_modules`.
 | `wss://<host>/wisp/` | relais TCP Wisp (upgrade WebSocket) |
 | `/proxy/<url>`, `/<chemin>?__cpo=…` | chemin unblocker |
 | `/health` | `{"status":"ok"}` |
-| `/_site/slot/<taille>` | page de bannière Adsterra (`728x90`, `320x50`, `300x250`), chargée en iframe |
+| `/_site/slot/<taille>` | page de bannière Adsterra (`728x90`, `320x50`, `300x250`, `160x600`), chargée en iframe |
 | `/ads.txt` | ligne AdSense si `ADSENSE_CLIENT` est défini, sinon 404 |
 
 ## Publicité Adsterra
@@ -107,6 +170,7 @@ l'éditeur `aproxy.art`) sont dans l'objet `ADSTERRA` de `server.js`.
 |---|---|---|
 | Bannière 728x90 / 320x50 | accueil, sous le défilant | `728x90` à partir de 768 px de large, `320x50` en dessous |
 | Native | accueil, avant la FAQ | script + conteneur posés dans la page |
+| Bannière 160x600 | accueil, colonne gauche de la FAQ (sous le titre, reste visible au défilement) | au-dessus de 900 px de large seulement ; pour la retirer, mettre en commentaire la ligne `data-ad-slot="skyscraper"` de `views/index.html` |
 | Bannière 300x250 | `/mail`, fenêtre de 5 s au clic sur « Créer une adresse » | `aproxyAds.interstitial()` appelée par `mail-client.js` |
 | Popunder | `/mail` uniquement | régler la fréquence (1 par 24 h) dans Adsterra |
 
@@ -198,6 +262,50 @@ les données entrantes selon la rétention de son propre forfait ; sa page de
 tarifs indique actuellement 30 jours. Ce traitement fournisseur doit être
 pris en compte dans l'information de confidentialité avant la mise en service.
 
+### Configuration en place
+
+- Base : projet Neon `pmail`, branche `production`, tables `temp_mailboxes` et
+  `temp_messages` (créées aussi par `mail.js` au démarrage si elles manquent ;
+  les messages sont supprimés avec leur boîte).
+- DNS chez Hostinger, domaine vérifié dans Resend. MX de `aproxy.art` constaté :
+  `10 receive-euw1.forge.rmta.net`.
+- Webhook Resend : `https://aproxy.art/api/webhooks/resend`, événement
+  `email.received`.
+
+### Pièges à éviter
+
+| Variable | Doit commencer par | Erreur constatée sinon |
+|---|---|---|
+| `RESEND_WEBHOOK_SECRET` | `whsec_` (Webhooks → l'endpoint → **Signing secret**) | une clé API `re_…` à cette place : chaque livraison reçoit `401 Signature de webhook invalide.` |
+| `RESEND_API_KEY` | `re_` | une clé en **Sending access** ne peut pas lire les mails reçus : livraison en `500`, log `Resend API a répondu 401` ou `403`. Il faut **Full access** |
+
+`mail.js` n'active le service que si `DATABASE_URL`, `MAIL_DOMAIN`,
+`RESEND_WEBHOOK_SECRET` et `RESEND_API_KEY` sont tous définis ; sinon
+`/api/health` répond `setup-required` et la création de boîte renvoie `503`.
+
+### Tester de bout en bout
+
+1. `https://aproxy.art/api/health` doit répondre `"tempMail":"ready"`.
+2. Sur `/mail`, cliquer sur « Créer une adresse » et copier l'adresse.
+3. Lui envoyer un e-mail depuis une autre boîte (Gmail par exemple).
+4. Le message apparaît dans Resend, **Emails → Receiving**, puis dans `/mail`
+   en moins de 10 secondes.
+
+### Diagnostic
+
+Si le mail est dans Resend mais pas sur `/mail`, ouvrir la livraison du webhook
+dans Resend (**Webhooks** → l'endpoint) et lire la réponse :
+
+| Réponse | Cause | Correction |
+|---|---|---|
+| `401 Signature de webhook invalide.` | `RESEND_WEBHOOK_SECRET` ne correspond pas au secret de cet endpoint | recopier le `whsec_…` exact, sans guillemets, puis redéployer |
+| `500 Traitement du message impossible.` | lecture du mail chez Resend ou écriture en base | lire la ligne `Temp mail webhook failed: …` dans les logs Render |
+| `200 {"ok":true}` sans message affiché | adresse inconnue ou boîte expirée | vérifier que l'adresse est celle d'une boîte active |
+| aucune livraison | webhook non abonné à `email.received`, ou mauvaise URL | corriger l'endpoint |
+
+Après correction, rejouer la livraison depuis Resend : chaque tentative porte un
+nouvel horodatage, et les doublons sont ignorés (`ON CONFLICT DO NOTHING`).
+
 ## Anti-veille (Render gratuit)
 
 L'offre gratuite de Render arrête le service après 15 minutes sans requête
@@ -271,9 +379,35 @@ une page d'erreur, sans aucune connexion dans les logs `/wisp/`.
 `@titaniumnetwork-dev/ultraviolet` et `@mercuryworkshop/bare-mux` ont été
 retirés du projet : voir « Historique » plus bas.
 
+## Variables d'environnement
+
+Toutes se règlent sur Render dans **Environment**. Ne jamais les committer :
+`.env` est dans `.gitignore`, et `.env.example` ne contient aucune valeur secrète.
+
+| Variable | Obligatoire | Rôle | Section |
+|---|---|---|---|
+| `DATABASE_URL` | pour `/mail` | PostgreSQL (Neon) | Boîtes e-mail |
+| `DATABASE_SSL` | non | `false` seulement pour une base locale sans TLS | Boîtes e-mail |
+| `MAIL_DOMAIN` | pour `/mail` | domaine des adresses, `aproxy.art` | Boîtes e-mail |
+| `RESEND_API_KEY` | pour `/mail` | clé `re_…` en **Full access** | Boîtes e-mail |
+| `RESEND_WEBHOOK_SECRET` | pour `/mail` | secret `whsec_…` du webhook | Boîtes e-mail |
+| `ADS` | non | `off` coupe la publicité Adsterra | Publicité Adsterra |
+| `ADSENSE_CLIENT`, `ADSENSE_SLOT` | non | AdSense, désactivé par défaut | Google AdSense |
+| `SITE_OWNER`, `SITE_CONTACT`, `SITE_SOURCE_URL` | non | pages légales | Informations légales |
+| `KEEPALIVE`, `KEEPALIVE_URL`, `KEEPALIVE_INTERVAL_MIN` | non | anti-veille | Anti-veille |
+| `PORT`, `RENDER_EXTERNAL_URL` | fournies par Render | écoute et anti-veille | — |
+
+Une clé ou un secret collé ailleurs (conversation, capture, ticket) doit être
+considéré comme exposé : le révoquer dans Resend et en créer un nouveau.
+
 ## Test en local
 
 Prérequis : Node.js 18+.
+
+Sans les variables de la partie mail, le proxy et le site fonctionnent ; sur
+`/mail`, la création de boîte répond « Le service de boîte temporaire n'est pas
+encore configuré. » Les annonces Adsterra ne s'affichent
+pas en local : les zones sont liées au domaine `aproxy.art`.
 
 ```bash
 npm install
@@ -305,6 +439,12 @@ curl -I http://localhost:3000/sw.js
 
 ## Déploiement sur Render.com
 
+Service actuel : dépôt `CodeWithDevil0/proxy`, branche `main`, domaine
+`aproxy.art`. Un push sur `main` redéploie ; un changement de variable
+d'environnement demande aussi un redéploiement.
+
+Pour un nouveau service :
+
 1. Poussez le projet sur un dépôt GitHub (le dossier `node_modules` est ignoré) :
 
    ```bash
@@ -334,8 +474,8 @@ curl -I http://localhost:3000/sw.js
 Render laisse passer l'upgrade WebSocket de `/wisp/` sans configuration
 supplémentaire.
 
-Un fichier `.claude/launch.json` est présent pour démarrer le serveur depuis
-l'IDE (`node server.js`, port 3000) ; il n'a aucun effet sur le déploiement.
+5. Ajoutez les variables de [Variables d'environnement](#variables-denvironnement),
+   puis redéployez.
 
 ### Frontend hébergé ailleurs
 
@@ -373,6 +513,22 @@ page chargée en direct dans le même navigateur :
 Non vérifié : la lecture vidéo jusqu'au bout. Les connexions vers
 `*.googlevideo.com` partent mais se terminent en `ECONNRESET` sur la machine de
 test, dont le réseau est filtré. À confirmer sur le déploiement Render.
+
+### Vérifié le 14/12/2026
+
+- **YouTube `/watch`** (Node v26.15.0, Edge 159 et Chrome 158 sans interface) :
+  sans correctif, crash à chaque essai vers 10-15 s ; avec `page-shim.js`, trois
+  essais de 50 s sans crash, plus un essai dans un navigateur intégré. Confirmé
+  ensuite en production par l'utilisateur.
+- **Boîtes e-mail** en production : un mail envoyé depuis Gmail arrive dans
+  Resend, passe le webhook et s'affiche sur `/mail`.
+- **Signature du webhook** en local : bon secret `200`, autre secret `401`,
+  sans en-têtes Svix `401`.
+- **Publicité** en local : rien n'est chargé avant le choix ; après Accepter, la
+  bannière et la native sont posées, la fenêtre 300x250 de `/mail` dure 5 s puis
+  se ferme, le popunder n'est présent que sur `/mail` ; refus et consentement
+  expiré (plus de 6 mois) se comportent comme prévu. L'affichage réel des
+  annonces reste à vérifier sur `aproxy.art`.
 
 ## Historique : pourquoi Ultraviolet a été retiré
 
@@ -413,7 +569,18 @@ revenaient en 500.
   réelle. Ce n'est pas contournable côté serveur.
 - **Réputation de l'IP** : les IPs de datacenter (Render) déclenchent les
   protections anti-robot de Google. Attendez-vous à des captchas sur les
-  connexions de compte.
+  connexions de compte. Constaté :
+  - YouTube affiche parfois « Sign in to confirm you're not a bot » ;
+  - la connexion à un compte Google échoue à travers le proxy ;
+  - Google Recherche répond par un captcha (d'où DuckDuckGo par défaut).
+
+  Ce n'est pas un bug du code, et ces protections ne sont pas contournées.
+- **Bandeau cookies de YouTube** : selon la localisation de l'IP, YouTube
+  affiche son bandeau de consentement et met la vidéo en pause tant qu'on n'a
+  pas fait de choix.
+- **View Transitions** : désactivées dans toutes les pages proxifiées (voir
+  [Correctif YouTube](#correctif-youtube--view-transitions-désactivées)). Les
+  sites qui les utilisent changent de vue sans animation.
 - **`/wisp/` est un relais TCP brut** ouvert à qui connaît l'URL du service.
   Le trafic sortant est imputé à votre compte Render.
 - **Cookies du chemin unblocker** : en mémoire, non persistants entre les
@@ -433,6 +600,7 @@ revenaient en 500.
   | `@mercuryworkshop/wisp-js` | 0.5.4 | LGPL-3.0-or-later |
   | `express` | 4.22.3 | MIT |
   | `cors` | 2.8.6 | MIT |
+  | `pg` | 8.23.1 | MIT |
 
   Un service AGPL servi publiquement oblige à proposer le code source
   correspondant à ses utilisateurs, modifications comprises.
