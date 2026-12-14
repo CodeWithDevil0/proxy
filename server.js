@@ -903,6 +903,41 @@ registerMailRoutes(app);
 // ---------------------------------------------------------------------------
 const BUNDLE_CACHE = "public, max-age=86400";
 
+// Script injecté en tête de chaque page proxifiée (config.injectPath de
+// public/proxy-client.js) : public/page-shim.js suivi de controller.inject.js.
+// Le nom finit par "inject.js" : Scramjet le masque ainsi dans les traces
+// d'erreur et les PerformanceEntry de la page (scramjetConfig.maskedfiles).
+// Sans cache long : il change avec page-shim.js, sous le même nom.
+const INJECT_SCRIPT = Buffer.from(
+  fs.readFileSync(path.join(__dirname, "public", "page-shim.js"), "utf8") +
+    "\n;\n" +
+    fs
+      .readFileSync(path.join(controllerPath, "controller.inject.js"), "utf8")
+      .replace(/\n\/\/# sourceMappingURL=\S+\s*$/, "\n")
+);
+const INJECT_ETAG = `W/"${crypto.createHash("sha1").update(INJECT_SCRIPT).digest("hex").slice(0, 16)}"`;
+const INJECT_COMPRESSED = {
+  br: zlib.brotliCompressSync(INJECT_SCRIPT, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }),
+  gzip: zlib.gzipSync(INJECT_SCRIPT, { level: 9 }),
+};
+
+app.get("/controller/aproxy.inject.js", (req, res) => {
+  const enc = pickEncoding(req);
+  const etag = enc ? INJECT_ETAG.replace(/"$/, `-${enc}"`) : INJECT_ETAG;
+  res.setHeader("Content-Type", MIME[".js"]);
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("ETag", etag);
+  res.setHeader("Vary", "Accept-Encoding");
+  if (req.headers["if-none-match"] === etag) {
+    res.statusCode = 304;
+    return res.end();
+  }
+  const body = enc ? INJECT_COMPRESSED[enc] : INJECT_SCRIPT;
+  if (enc) res.setHeader("Content-Encoding", enc);
+  res.setHeader("Content-Length", body.length);
+  res.end(req.method === "HEAD" ? undefined : body);
+});
+
 app.use("/scramjet", serveStatic(scramjetPath, () => BUNDLE_CACHE));
 app.use("/controller", serveStatic(controllerPath, () => BUNDLE_CACHE));
 app.use("/epoxy", serveStatic(epoxyPath, () => BUNDLE_CACHE));

@@ -62,6 +62,7 @@ Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 │   └── partials/             # header.html, footer.html communs
 ├── public/
 │   ├── _site/                # site.css, motion.js, globe.js, logotext.png, logo-mark.png, favicon-32x32.png
+│   ├── page-shim.js          # correctif exécuté en tête de chaque page proxifiée (View Transitions)
 │   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
 │   ├── sw.js                 # Service Worker (servi à la racine, scope /)
 │   └── unblocker-client.js   # script client patché du chemin unblocker
@@ -89,6 +90,7 @@ directement depuis `node_modules`.
 | `/robots.txt`, `/sitemap.xml` | robots exclut `/proxy/`, `/~/sj/`, `/wisp/` et les URL `__cpo`/`__cpa` |
 | `/~/sj/<controllerId>/<frameId>/<url>` | pages proxifiées (servies par le Service Worker) |
 | `/sw.js` | Service Worker, `Cache-Control: no-store` |
+| `/controller/aproxy.inject.js` | `page-shim.js` + `controller.inject.js`, injecté dans chaque page proxifiée (`no-cache`) |
 | `/scramjet/*`, `/controller/*`, `/epoxy/*` | bundles navigateur depuis `node_modules` |
 | `wss://<host>/wisp/` | relais TCP Wisp (upgrade WebSocket) |
 | `/proxy/<url>`, `/<chemin>?__cpo=…` | chemin unblocker |

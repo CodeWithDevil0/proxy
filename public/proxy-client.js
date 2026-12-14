@@ -126,14 +126,15 @@ async function boot() {
       prefix: PREFIX,
       scramjetPath: "/scramjet/scramjet.js",
       wasmPath: "/scramjet/scramjet.wasm",
-      injectPath: "/controller/controller.inject.js",
+      // controller.inject.js precede de page-shim.js (voir server.js)
+      injectPath: "/controller/aproxy.inject.js",
     },
     // sourcemaps (actif par defaut) prefixe chaque script reecrit d'un appel
     // $scramjet$pushsourcemap([n,n,n,...]) : la table des reecritures en
-    // tableau litteral. Sur le lecteur de YouTube (/watch, base.js de
-    // plusieurs Mo) ce tableau compte des millions d'elements ; le parser V8
-    // de l'onglet sature et le processus tombe (STATUS_BREAKPOINT). Le flag ne
-    // sert qu'a rendre le code d'origine dans Function.prototype.toString.
+    // tableau litteral, gardee en memoire pour toute la session. Elle ne sert
+    // qu'a rendre le code d'origine dans Function.prototype.toString.
+    // Desactive pour alleger les gros scripts (lecteur YouTube). Ce n'est PAS
+    // la cause du crash STATUS_BREAKPOINT sur /watch : voir page-shim.js.
     scramjetConfig: {
       flags: { sourcemaps: false },
     },
