@@ -49,11 +49,44 @@ function clearError() {
   errorBar.classList.remove("visible");
 }
 
+const SEARCH_URL = "https://www.google.com/search?q=";
+
+// Un nom d'hote "ouvrable" : localhost, IPv4, IPv6 entre crochets, ou des
+// etiquettes separees par des points dont la derniere ressemble a une
+// extension de domaine (lettres, ou punycode xn--).
+function looksLikeHost(hostname) {
+  if (hostname === "localhost") return true;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) return true;
+  if (/^\[[0-9a-f:.]+\]$/i.test(hostname)) return true;
+  const labels = hostname.split(".");
+  if (labels.length < 2 || labels.some((l) => !l)) return false;
+  const tld = labels[labels.length - 1];
+  return /^[a-z]{2,63}$/i.test(tld) || /^xn--[a-z0-9-]{1,59}$/i.test(tld);
+}
+
+// Adresse -> URL a ouvrir. Tout ce qui n'est pas une adresse (pas
+// d'extension de domaine, espaces...) devient une recherche Google.
 function normalizeUrl(raw) {
   const value = (raw || "").trim();
   if (!value) return null;
   if (/^https?:\/\//i.test(value)) return value;
-  return "https://" + value;
+
+  // L'hote est teste tel que tape : new URL() normaliserait "123" en
+  // "0.0.0.123" et en ferait une adresse.
+  if (!/\s/.test(value)) {
+    const authority = value.split(/[/?#]/)[0].replace(/^[^@]*@/, "");
+    const host = authority.startsWith("[")
+      ? authority.slice(0, authority.indexOf("]") + 1)
+      : authority.replace(/:\d*$/, "");
+    if (looksLikeHost(host.toLowerCase())) {
+      try {
+        return new URL("https://" + value).href;
+      } catch (e) {
+        // pas une adresse valide : recherche
+      }
+    }
+  }
+  return SEARCH_URL + encodeURIComponent(value);
 }
 
 // Le Controller exige un objet ServiceWorker actif, pas une registration.
@@ -92,6 +125,15 @@ async function boot() {
       scramjetPath: "/scramjet/scramjet.js",
       wasmPath: "/scramjet/scramjet.wasm",
       injectPath: "/controller/controller.inject.js",
+    },
+    // sourcemaps (actif par defaut) prefixe chaque script reecrit d'un appel
+    // $scramjet$pushsourcemap([n,n,n,...]) : la table des reecritures en
+    // tableau litteral. Sur le lecteur de YouTube (/watch, base.js de
+    // plusieurs Mo) ce tableau compte des millions d'elements ; le parser V8
+    // de l'onglet sature et le processus tombe (STATUS_BREAKPOINT). Le flag ne
+    // sert qu'a rendre le code d'origine dans Function.prototype.toString.
+    scramjetConfig: {
+      flags: { sourcemaps: false },
     },
   });
   await controller.wait();
