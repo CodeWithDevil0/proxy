@@ -99,6 +99,8 @@
   }
 
   create.addEventListener("click", async () => {
+    // Lien direct publicitaire : avant tout await, pour garder le geste du clic.
+    if (window.aproxyAds) window.aproxyAds.openDirectLink();
     showError("");
     setBusy(true);
     try {

@@ -8,11 +8,12 @@
 //   box    : 300x250
 //   skyscraper : 160x600, au-dessus de 900 px de large seulement
 //   native : bloc natif (un seul par page)
-// Bannières : iframe /_site/slot/<taille>. Popunder : seulement si la config
-// en fournit un (page /mail).
-// API pour les autres scripts : window.aproxyAds.interstitial(promesse),
-// appelée par mail-client.js (création de boîte) et proxy-client.js (URL ou
-// recherche envoyée).
+// Bannières : iframe /_site/slot/<taille>.
+// API pour les autres scripts :
+//   window.aproxyAds.interstitial(promesse), appelée par mail-client.js
+//     (création de boîte) et proxy-client.js (URL ou recherche envoyée) ;
+//   window.aproxyAds.openDirectLink(), appelée par mail-client.js au clic sur
+//     « Créer une adresse » : ouvre le lien direct (page /mail seulement).
 (() => {
   const cfg = window.APROXY_ADS;
   if (!cfg) return;
@@ -89,12 +90,22 @@
     if (loaded) return;
     loaded = true;
     document.querySelectorAll("[data-ad-slot]").forEach(fillSlot);
-    if (cfg.popunder) {
-      const script = document.createElement("script");
-      script.setAttribute("data-cfasync", "false");
-      script.src = cfg.popunder;
-      document.body.append(script);
-    }
+  }
+
+  // Lien direct : un onglet au plus toutes les 24 h par visiteur. À appeler
+  // de façon synchrone dans le gestionnaire du clic, sinon le navigateur
+  // bloque l'ouverture.
+  const DIRECT_KEY = "aproxy.directLinkAt";
+  const DIRECT_EVERY_MS = 24 * 60 * 60 * 1000;
+
+  function openDirectLink() {
+    if (!cfg.directLink || readConsent() !== "granted") return;
+    try {
+      const last = Number(localStorage.getItem(DIRECT_KEY)) || 0;
+      if (Date.now() - last < DIRECT_EVERY_MS) return;
+      localStorage.setItem(DIRECT_KEY, String(Date.now()));
+    } catch (e) {}
+    window.open(cfg.directLink, "_blank", "noopener");
   }
 
   function showConsent() {
@@ -178,7 +189,7 @@
     }
   }
 
-  window.aproxyAds = { interstitial };
+  window.aproxyAds = { interstitial, openDirectLink };
 
   const consent = readConsent();
   if (consent === "granted") loadAds();

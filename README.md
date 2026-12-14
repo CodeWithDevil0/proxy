@@ -187,7 +187,12 @@ l'éditeur `aproxy.art`) sont dans l'objet `ADSTERRA` de `server.js`.
 | Bannière 160x600 | accueil, colonne gauche de la FAQ (sous le titre, reste visible au défilement) | au-dessus de 900 px de large seulement ; pour la retirer, mettre en commentaire la ligne `data-ad-slot="skyscraper"` de `views/index.html` |
 | Bannière 300x250 | `/mail`, fenêtre de 5 s au clic sur « Créer une adresse » | `aproxyAds.interstitial()` appelée par `mail-client.js` |
 | Bannière 300x250 | accueil et barre du proxy, fenêtre de 5 s à chaque URL ou recherche envoyée (formulaires, suggestions) | `aproxyAds.interstitial()` appelée par `navigate()` de `proxy-client.js` ; le site se charge derrière pendant ce temps, et la fenêtre se ferme aussitôt si le proxy échoue |
-| Popunder | `/mail` uniquement | régler la fréquence (1 par 24 h) dans Adsterra |
+| Lien direct (Smartlink) | `/mail`, nouvel onglet au clic sur « Créer une adresse », et nulle part ailleurs | `aproxyAds.openDirectLink()` appelée par `mail-client.js` avant tout `await` (sinon bloqué par le navigateur) ; 1 onglet par 24 h et par visiteur (`localStorage` `aproxy.directLinkAt`) ; URL dans `ADS_DIRECT_LINK`, vide = rien ne s'ouvre |
+
+Le script popunder d'Adsterra n'est plus chargé : il pose un calque
+transparent sur toute la page et s'ouvrait au premier clic, n'importe où. Le
+Smartlink se crée dans Adsterra (**Websites → Direct Link / Smartlink**) ; son
+URL va dans `ADS_DIRECT_LINK` sur Render.
 
 - `server.js` remplace `<!--ADS_HEAD-->` (toutes les pages) par la config
   `window.APROXY_ADS` et `public/_site/ads.js`.
@@ -199,7 +204,7 @@ l'éditeur `aproxy.art`) sont dans l'objet `ADSTERRA` de `server.js`.
   (`aproxy.adsConsent`). Le lien « Gérer les cookies » du pied de page le
   rouvre. Sans accord, les fenêtres de pub (`/mail` et navigation) sont sautées.
 - Jamais de publicité dans les pages proxifiées : les zones sont dans `#welcome`,
-  masqué pendant la navigation, et le popunder n'est pas sur l'accueil.
+  masqué pendant la navigation, et le lien direct n'est que sur `/mail`.
 
 ## Google AdSense
 
@@ -407,6 +412,7 @@ Toutes se règlent sur Render dans **Environment**. Ne jamais les committer :
 | `RESEND_API_KEY` | pour `/mail` | clé `re_…` en **Full access** | Boîtes e-mail |
 | `RESEND_WEBHOOK_SECRET` | pour `/mail` | secret `whsec_…` du webhook | Boîtes e-mail |
 | `ADS` | non | `off` coupe la publicité Adsterra | Publicité Adsterra |
+| `ADS_DIRECT_LINK` | non | URL https du Smartlink Adsterra, ouvert au clic sur « Créer une adresse » | Publicité Adsterra |
 | `ADSENSE_CLIENT`, `ADSENSE_SLOT` | non | AdSense, désactivé par défaut | Google AdSense |
 | `SITE_OWNER`, `SITE_CONTACT`, `SITE_SOURCE_URL` | non | pages légales | Informations légales |
 | `KEEPALIVE`, `KEEPALIVE_URL`, `KEEPALIVE_INTERVAL_MIN` | non | anti-veille | Anti-veille |

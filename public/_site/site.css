@@ -515,6 +515,51 @@ body.app { height: 100vh; overflow: hidden; }
 
 .hero-note a { color: var(--text); }
 
+/* Bouton vers /mail sous les suggestions */
+.hero-mail { margin-top: 22px; }
+
+.mail-cta {
+  height: 48px;
+  padding: 0 7px 0 16px;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--line-2);
+}
+
+.mail-cta:hover {
+  border-color: var(--red);
+  background: var(--red-soft);
+  transform: translateY(-2px);
+}
+
+.mail-cta:active { transform: scale(0.97); }
+
+.mail-cta .mail-cta-icon { width: 18px; height: 18px; color: var(--red); }
+
+.btn.mail-cta:hover .mail-cta-icon { transform: rotate(-8deg) scale(1.08); }
+
+.mail-cta-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mail-cta .mail-cta-icon { flex-shrink: 0; }
+
+/* Petits écrans : le texte passe à la ligne au lieu de déborder */
+@media (max-width: 420px) {
+  .mail-cta { height: auto; min-height: 48px; padding: 7px 7px 7px 14px; white-space: normal; text-align: left; }
+}
+
 /* Ordinateur : texte à gauche, globe à droite (positionné par globe.js) */
 @media (min-width: 1000px) {
   .hero-inner { text-align: left; }

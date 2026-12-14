@@ -115,16 +115,32 @@ function adsenseSlot() {
 //   - bannières : une iframe par bannière (/_site/slot/<taille>), car le code
 //     Adsterra lit la globale atOptions ; isolées, elles ne se mélangent pas ;
 //   - native    : script + conteneur posés dans la page d'accueil ;
-//   - popunder  : uniquement sur /mail.
+//   - lien direct (Smartlink) : ouvert dans un nouvel onglet au clic sur
+//     « Créer une adresse » de /mail, et nulle part ailleurs. Le script
+//     popunder d'Adsterra n'est plus chargé : il pose un calque transparent
+//     sur toute la page et s'ouvrait au premier clic, où qu'il soit.
 // Jamais dans les pages proxifiées. ADS=off désactive tout.
 // ---------------------------------------------------------------------------
 const ADS_ENABLED = (process.env.ADS || "").trim().toLowerCase() !== "off";
+
+// URL du Smartlink Adsterra (Direct Link), https obligatoire ; vide = aucun onglet.
+function readDirectLink() {
+  const raw = (process.env.ADS_DIRECT_LINK || "").trim();
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "https:") return url.href;
+  } catch (e) {}
+  console.warn("ADS_DIRECT_LINK ignorée : URL https attendue.");
+  return "";
+}
+
 const ADSTERRA = {
   native: {
     src: "https://bauval.org/21/74cf40fb12dd201e6f961044a0191eec",
     container: "container-74cf40fb12dd201e6f961044a0191eec",
   },
-  popunder: "https://abscloud.org/1/6b78f19d4c837a7565ca795984b9d567",
+  directLink: readDirectLink(),
   bannerScript: "https://bauval.org/22/",
   banners: {
     "728x90": { key: "456616ac1206de6fdb9b0507ec312da8", width: 728, height: 90 },
@@ -139,7 +155,7 @@ function adsHead(file) {
   if (!ADS_ENABLED) return "";
   const cfg = {
     native: ADSTERRA.native,
-    popunder: file === "mail.html" ? ADSTERRA.popunder : "",
+    directLink: file === "mail.html" ? ADSTERRA.directLink : "",
     banners: Object.keys(ADSTERRA.banners),
   };
   return (
@@ -1112,6 +1128,9 @@ const server = app.listen(PORT, () => {
     `  AdSense      : ${ADSENSE_CLIENT ? ADSENSE_CLIENT + (ADSENSE_SLOT ? " / bloc " + ADSENSE_SLOT : " (annonces auto)") : "désactivé"}`
   );
   console.log(`  Adsterra     : ${ADS_ENABLED ? "actif (après consentement)" : "désactivé (ADS=off)"}`);
+  console.log(
+    `  Lien direct  : ${ADS_ENABLED && ADSTERRA.directLink ? "clic sur « Créer une adresse » (/mail)" : "aucun (ADS_DIRECT_LINK vide)"}`
+  );
   console.log(
     `  Pages légales: ${SITE_OWNER} / ${SITE_CONTACT} / source ${SITE_SOURCE_URL || "sur demande"}`
   );
