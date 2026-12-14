@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0a0a0b" />
+  <title>Boîte mail temporaire — aproxy</title>
+  <meta name="description" content="Créez une adresse e-mail temporaire avec une boîte de réception qui expire après 24 heures." />
+  <link rel="icon" type="image/png" sizes="32x32" href="/_site/favicon-32x32.png" />
+  <link rel="stylesheet" href="/_site/site.css" />
+  <script>document.documentElement.classList.add("js");</script>
+  <script src="/_site/motion.js" defer></script>
+  <!--ADSENSE_HEAD-->
+</head>
+<body class="page">
+  <!--SITE_HEADER-->
+  <main class="container tempmail-page">
+    <section class="page-hero">
+      <span class="eyebrow">Aproxy · Courriel temporaire</span>
+      <h1>Une boîte. <span class="accent">24 heures.</span></h1>
+      <p class="meta">Crée une adresse temporaire pour recevoir des messages. La boîte et ses messages sont supprimés à son expiration.</p>
+    </section>
+
+    <section class="tempmail-panel" aria-labelledby="mailbox-title">
+      <div class="tempmail-topline">
+        <div>
+          <span class="eyebrow">Ta boîte de réception</span>
+          <h2 id="mailbox-title">Adresse temporaire</h2>
+        </div>
+        <span class="tempmail-status" id="mailStatus" aria-live="polite">Aucune boîte active</span>
+      </div>
+      <div class="tempmail-address-row">
+        <div class="tempmail-address" id="mailAddress">Crée une adresse pour commencer</div>
+        <button class="btn" id="copyAddress" type="button" disabled>Copier</button>
+      </div>
+      <div class="tempmail-actions">
+        <button class="btn btn-primary" id="createMailbox" type="button">Créer une adresse</button>
+        <button class="btn" id="refreshInbox" type="button" disabled>Actualiser</button>
+        <span class="tempmail-expiry" id="mailExpiry"></span>
+      </div>
+      <p class="tempmail-error" id="mailError" role="alert" hidden></p>
+      <div class="tempmail-messages" id="mailMessages" aria-live="polite">
+        <div class="tempmail-empty">Les nouveaux messages apparaîtront ici.</div>
+      </div>
+    </section>
+
+    <section class="prose tempmail-info">
+      <h2>À savoir</h2>
+      <ul>
+        <li>La boîte expire exactement 24 heures après sa création.</li>
+        <li>Les pièces jointes ne sont pas affichées pour le moment.</li>
+        <li>Certains sites refusent les adresses temporaires ; leur acceptation ne peut pas être garantie.</li>
+        <li>Évite d'utiliser cette boîte pour des comptes importants ou des informations confidentielles.</li>
+      </ul>
+    </section>
+  </main>
+  <!--SITE_FOOTER-->
+  <script src="/mail-client.js" defer></script>
+</body>
+</html>

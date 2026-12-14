@@ -34,16 +34,27 @@
         <!--SITE_CONTACT-->.
       </p>
 
-      <h2>2. Ce que nous ne collectons pas</h2>
+      <h2>2. Données minimales du service</h2>
       <ul>
-        <li>aproxy ne demande ni compte, ni nom, ni adresse e-mail pour utiliser le service.</li>
+        <li>Le proxy ne demande pas de compte ni de nom. Le service de boîte temporaire crée une adresse aléatoire sans inscription.</li>
         <li>aproxy n'enregistre pas d'historique des pages que vous consultez.</li>
         <li>aproxy ne vend ni ne loue aucune donnée.</li>
       </ul>
 
       <h2>3. Données traitées</h2>
 
-      <h3>3.1 Journaux techniques de l'hébergeur</h3>
+      <h3>3.1 Boîtes temporaires</h3>
+      <p>
+        Si vous utilisez le service de boîte temporaire, l'adresse créée, les messages reçus
+        (expéditeur, objet et contenu texte), un jeton d'accès sous forme hachée et les dates
+        de création/réception/expiration sont traités pour afficher votre boîte. Le contenu
+        enregistré par aproxy est supprimé à l'expiration de la boîte, 24 heures après sa
+        création. Resend, fournisseur de réception prévu, indique actuellement une rétention de
+        30 jours sur son forfait gratuit : une copie peut donc rester chez lui après expiration
+        de la boîte sur aproxy. N'utilisez pas ce service pour des messages sensibles.
+      </p>
+
+      <h3>3.2 Journaux techniques de l'hébergeur</h3>
       <p>
         Comme tout site web, aproxy est servi par un hébergeur (Render, voir les
         <a href="/mentions-legales">mentions légales</a>) qui reçoit l'adresse IP de connexion,
@@ -52,7 +63,7 @@
         service (intérêt légitime) et sont conservés pour une durée limitée par l'hébergeur.
       </p>
 
-      <h3>3.2 Relais des connexions (mode principal)</h3>
+      <h3>3.3 Relais des connexions (mode principal)</h3>
       <p>
         En mode principal, votre navigateur chiffre lui-même la connexion vers le site visité.
         Nos serveurs relaient ces données chiffrées et ne connaissent que l'adresse et le port du
@@ -60,7 +71,7 @@
         à vos identifiants. Aucune de ces informations n'est enregistrée par aproxy.
       </p>
 
-      <h3>3.3 Mode de compatibilité</h3>
+      <h3>3.4 Mode de compatibilité</h3>
       <p>
         Certains liens utilisent un mode de compatibilité dans lequel la page est récupérée et
         adaptée par nos serveurs. Dans ce mode, le contenu transite en clair par le serveur, et
@@ -71,7 +82,7 @@
         connectez pas à un compte personnel dans ce mode.
       </p>
 
-      <h3>3.4 Stockage dans votre navigateur</h3>
+      <h3>3.5 Stockage dans votre navigateur</h3>
       <p>
         Pour fonctionner, aproxy installe un Service Worker et stocke dans votre navigateur les
         fichiers du proxy ainsi que les cookies et données locales des sites consultés via le
@@ -114,8 +125,10 @@
 
       <h2>5. Destinataires et transferts hors de l'Union européenne</h2>
       <p>
-        Les données techniques sont traitées par notre hébergeur Render et, pour la publicité,
-        par Google. Ces prestataires peuvent traiter des données aux États-Unis ; ces transferts
+        Les données des boîtes temporaires transitent par Resend et sont stockées dans la base
+        PostgreSQL configurée par aproxy. Les données techniques sont aussi traitées par Render
+        et, pour la publicité, par Google. Ces prestataires peuvent traiter des données aux
+        États-Unis ; ces transferts
         sont encadrés par les mécanismes prévus par le RGPD (décision d'adéquation EU-US Data
         Privacy Framework ou clauses contractuelles types de la Commission européenne).
       </p>
@@ -128,6 +141,7 @@
             <tr><td>Journaux techniques de l'hébergeur</td><td>Durée limitée définie par l'hébergeur</td></tr>
             <tr><td>Informations de relais (mode principal)</td><td>Le temps de la connexion, non enregistrées</td></tr>
             <tr><td>Cookies du mode de compatibilité</td><td>24 heures d'inactivité au plus, effacés aussi au redémarrage du serveur</td></tr>
+            <tr><td>Boîtes temporaires et messages stockés par aproxy</td><td>24 heures après la création de la boîte</td></tr>
             <tr><td>Cookie de session <code>__apx_sid</code></td><td>Jusqu'à la fermeture du navigateur</td></tr>
             <tr><td>Cookies publicitaires Google</td><td>Selon la politique de Google (la CNIL recommande 13 mois maximum)</td></tr>
             <tr><td>Échanges par e-mail</td><td>Le temps de traiter votre demande</td></tr>

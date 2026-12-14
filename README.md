@@ -134,6 +134,43 @@ remplace. La ligne `Pages légales :` des logs indique ce qui est utilisé.
 | `SITE_CONTACT` | `contact@aproxy.art` | adresse de contact (lien `mailto:`) — doit réellement recevoir les e-mails |
 | `SITE_SOURCE_URL` | — | lien public vers le code source ; sans lui, les pages proposent le code « sur simple demande » à `SITE_CONTACT` et le pied de page n'a pas de lien |
 
+## Boîtes e-mail temporaires
+
+La page `/mail` crée une adresse temporaire et sa boîte expire 24 heures après
+sa création. Les messages sont affichés en texte brut et conservés dans
+PostgreSQL ; le serveur efface les boîtes expirées au plus tard lors du prochain
+cycle de nettoyage (10 minutes), et les refuse immédiatement après l'heure
+d'expiration. Le stockage est plafonné à 200 boîtes actives, 25 messages par
+boîte et 40 000 caractères par message. Les pièces jointes ne sont pas stockées.
+
+La réception utilise Resend Inbound et un webhook `email.received`. Ajoute ces
+variables d'environnement dans Render (et en local si besoin) :
+
+| Variable | Rôle |
+|---|---|
+| `DATABASE_URL` | URL PostgreSQL persistante (par exemple Neon) |
+| `DATABASE_SSL` | mettre `false` uniquement pour une base locale sans TLS ; TLS est activé par défaut |
+| `MAIL_DOMAIN` | domaine complet des adresses ; `aproxy.art` par défaut, `mail.aproxy.art` pour séparer la réception |
+| `RESEND_API_KEY` | clé API Resend, nécessaire pour récupérer le contenu reçu |
+| `RESEND_WEBHOOK_SECRET` | secret `whsec_…` du webhook Resend |
+
+Dans Resend, vérifie le domaine de réception et crée un webhook public vers
+`https://aproxy.art/api/webhooks/resend` avec l'événement `email.received`.
+Configure les enregistrements MX indiqués par Resend pour le sous-domaine
+choisi. Le code valide la signature Svix, limite la taille et la quantité des
+messages, puis n'affiche que leur texte échappé comme texte brut.
+
+Les adresses sont générées à la demande quand le visiteur clique sur « Créer une
+adresse ». Pour utiliser directement `@aproxy.art`, configure les DNS à la racine
+du domaine (`@`) avec les valeurs fournies par Resend. Les MX de la racine
+déterminent la réception de toutes les adresses `@aproxy.art`; garde un sous-domaine
+si tu veux préserver un autre service e-mail pour le domaine principal.
+
+La boîte visible par l'utilisateur expire en 24 heures. Resend conserve aussi
+les données entrantes selon la rétention de son propre forfait ; sa page de
+tarifs indique actuellement 30 jours. Ce traitement fournisseur doit être
+pris en compte dans l'information de confidentialité avant la mise en service.
+
 ## Anti-veille (Render gratuit)
 
 L'offre gratuite de Render arrête le service après 15 minutes sans requête

@@ -16,6 +16,7 @@
     "@mercuryworkshop/wisp-js": "0.5.4",
     "cors": "^2.8.5",
     "express": "^4.19.2",
-    "unblocker": "^2.3.1"
+    "unblocker": "^2.3.1",
+    "pg": "^8.16.3"
   }
 }

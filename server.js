@@ -6,6 +6,7 @@ const express = require("express");
 const cors = require("cors");
 const { Transform } = require("stream");
 const Unblocker = require("unblocker");
+const { registerMailRoutes } = require("./mail");
 const { scramjetPath } = require("@mercuryworkshop/scramjet/path");
 const { controllerPath } = require("@mercuryworkshop/scramjet-controller/path");
 const { server: wisp } = require("@mercuryworkshop/wisp-js/server");
@@ -56,7 +57,7 @@ const HTML_TYPES = ["text/html", "application/xml+xhtml", "application/xhtml+xml
 
 // Chemins qui appartiennent au serveur ou à Scramjet : jamais réécrits vers
 // un site distant par le middleware path-based.
-const RESERVED_PREFIXES = ["/~/sj/", "/scramjet/", "/controller/", "/epoxy/", "/wisp", "/_site/"];
+const RESERVED_PREFIXES = ["/~/sj/", "/scramjet/", "/controller/", "/epoxy/", "/wisp", "/_site/", "/api/"];
 const RESERVED_EXACT = [
   "/sw.js",
   "/proxy-client.js",
@@ -65,6 +66,8 @@ const RESERVED_EXACT = [
   "/ads.txt",
   "/robots.txt",
   "/sitemap.xml",
+  "/mail",
+  "/mail/",
 ];
 
 // ---------------------------------------------------------------------------
@@ -138,6 +141,7 @@ const VIEWS_DIR = path.join(__dirname, "views");
 const PAGES = {
   "/": "index.html",
   "/index.html": "index.html",
+  "/mail": "mail.html",
   "/guide": "guide.html",
   "/a-propos": "a-propos.html",
   "/conditions": "conditions.html",
@@ -890,6 +894,9 @@ const unblocker = new Unblocker({
 });
 
 app.use(cors());
+
+// API des boîtes temporaires (route webhook en corps brut pour vérifier Svix).
+registerMailRoutes(app);
 
 // ---------------------------------------------------------------------------
 // Ressources Scramjet / controller / epoxy (versions épinglées : cache 1 jour)
