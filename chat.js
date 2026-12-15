@@ -9,10 +9,8 @@ const DEFAULT_BASE = "https://integrate.api.nvidia.com/v1";
 // retire de son catalogue sont masqués automatiquement ; la variable
 // NVIDIA_MODELS remplace cette liste.
 const DEFAULT_MODELS = [
-  { id: "nvidia/nemotron-3.5-lightning-30b-a3b", name: "Nemotron 3.5 Lightning 30B", maker: "NVIDIA" },
   { id: "nvidia/nemotron-3.5-super-vl-120b-a12b", name: "Nemotron 3.5 Super 120B", maker: "NVIDIA" },
   { id: "nvidia/nemotron-3-ultra-550b-a55b", name: "Nemotron 3 Ultra 550B", maker: "NVIDIA" },
-  { id: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", name: "Nemotron 3 Nano 30B (raisonnement)", maker: "NVIDIA" },
 ];
 
 const SYSTEM_PROMPT =
