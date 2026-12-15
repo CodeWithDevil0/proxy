@@ -91,14 +91,30 @@ function normalizeUrl(raw) {
   return SEARCH_URL + encodeURIComponent(value);
 }
 
-// Le Controller exige un objet ServiceWorker actif, pas une registration.
-// Au tout premier chargement la page n'est pas encore controlee et
-// navigator.serviceWorker.controller vaut null : on retombe sur
-// registration.active, qui existe des que le worker est active.
+// Le Controller doit recevoir le worker qui controle vraiment cette page.
+// registration.active peut exister avant que clients.claim() ait pris effet :
+// lancer Scramjet trop tot envoie alors sa premiere URL directement au serveur.
 async function getServiceWorker() {
   const registration = await navigator.serviceWorker.register(SW_PATH);
   await navigator.serviceWorker.ready;
-  const worker = navigator.serviceWorker.controller || registration.active;
+  let worker = navigator.serviceWorker.controller;
+  if (!worker && registration.active) {
+    worker = await new Promise((resolve, reject) => {
+      const timeout = window.setTimeout(() => {
+        navigator.serviceWorker.removeEventListener("controllerchange", onChange);
+        reject(new Error("Le Service Worker n'a pas pris le contrôle de la page."));
+      }, 15000);
+      function onChange() {
+        worker = navigator.serviceWorker.controller;
+        if (!worker) return;
+        window.clearTimeout(timeout);
+        navigator.serviceWorker.removeEventListener("controllerchange", onChange);
+        resolve(worker);
+      }
+      navigator.serviceWorker.addEventListener("controllerchange", onChange);
+      onChange();
+    });
+  }
   if (!worker) throw new Error("Service Worker enregistre mais aucun worker actif.");
   return worker;
 }
@@ -179,11 +195,15 @@ async function navigate(rawUrl) {
   setLoading(true, "Connexion au tunnel…");
 
   const ready = ensureReady();
+  if (window.aproxyAds) {
+    window.aproxyAds.interstitial(ready, { label: "Ouverture du site…" }).catch(function () {});
+  }
   try {
     await ready;
   } catch (err) {
     setLoading(false);
     showError("Proxy indisponible : " + err.message);
+    welcome.classList.remove("hidden");
     return;
   }
 
