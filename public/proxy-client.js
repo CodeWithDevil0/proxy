@@ -22,7 +22,7 @@ export const WISP_URL =
 
 const iframe = document.getElementById("frame");
 const form = document.getElementById("urlForm");
-const input = document.getElementById("urlInput");
+const input = document.getElementById("urlInput") || document.getElementById("heroInput");
 const homeBtn = document.getElementById("homeBtn");
 const loader = document.getElementById("loader");
 const loaderLabel = document.getElementById("loaderLabel");
@@ -198,10 +198,12 @@ async function navigate(rawUrl) {
   frame.go(target);
 }
 
-form.addEventListener("submit", function (event) {
-  event.preventDefault();
-  navigate();
-});
+if (form) {
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    navigate();
+  });
+}
 
 if (heroForm) {
   heroForm.addEventListener("submit", function (event) {
@@ -214,13 +216,15 @@ if (heroForm) {
   });
 }
 
-homeBtn.addEventListener("click", function () {
-  iframe.src = "about:blank";
-  setLoading(false);
-  clearError();
-  welcome.classList.remove("hidden");
-  welcome.scrollTop = 0;
-});
+if (homeBtn) {
+  homeBtn.addEventListener("click", function () {
+    iframe.src = "about:blank";
+    setLoading(false);
+    clearError();
+    welcome.classList.remove("hidden");
+    welcome.scrollTop = 0;
+  });
+}
 
 iframe.addEventListener("load", function () {
   setLoading(false);

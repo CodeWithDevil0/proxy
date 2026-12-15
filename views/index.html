@@ -25,19 +25,11 @@
       </picture>
     </a>
 
-    <form class="url-form" id="urlForm" autocomplete="off">
-      <input
-        class="url-input"
-        id="urlInput"
-        type="text"
-        enterkeyhint="go"
-        spellcheck="false"
-        placeholder="URL ou recherche… (ex : youtube.com)"
-        aria-label="URL ou recherche à ouvrir via le proxy"
-      />
-      <button class="btn btn-primary" id="goBtn" type="submit">Aller</button>
-      <button class="btn" id="homeBtn" type="button">Accueil</button>
-    </form>
+    <nav class="main-nav" aria-label="Navigation principale">
+      <a class="main-nav-link is-active" href="/" aria-current="page">Proxy</a>
+      <a class="main-nav-link" href="/mail">Mail temporaire</a>
+      <a class="main-nav-link" href="/chat">Chat IA</a>
+    </nav>
 
     <div class="loader" id="loader" aria-live="polite">
       <div class="spinner"></div>

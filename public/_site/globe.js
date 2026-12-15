@@ -17,7 +17,7 @@
   var TILT = 0.38; // inclinaison : l'hémisphère nord penche vers l'écran
   var CT = Math.cos(TILT);
   var ST = Math.sin(TILT);
-  var SPEED = 0.045; // radians par seconde
+  var SPEED = 0.075; // radians par seconde
   var FRONT_LON = -25; // longitude face à l'écran au départ (Atlantique)
   var A0 = (-90 - FRONT_LON) * DEG;
   var BUCKETS = 6;
@@ -180,14 +180,14 @@
     if (W >= 1000) {
       // Ordinateur : globe entier dans la moitié droite du contenu (1160 px max).
       var content = Math.min(W - 40, 1160);
-      R = Math.min(content * 0.27, H * 0.38, 400);
-      CX = W / 2 + content * 0.26;
+      R = Math.min(content * 0.22, H * 0.34, 330);
+      CX = W / 2 + content * 0.27;
       CY = H * 0.5;
     } else {
       // Mobile et tablette : globe entier sous le texte (place réservée en CSS).
-      R = Math.min(W * 0.44, 280);
+      R = Math.min(W * 0.33, 220);
       CX = W / 2;
-      CY = H - 45 - R;
+      CY = H - 28 - R;
     }
     F = Math.max(0.75, Math.min(1.15, R / 480));
     var n = Math.round(Math.max(9000, Math.min(26000, R * R * 0.22)) / 1000) * 1000;
@@ -413,12 +413,15 @@
   function draw(t) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(0, Math.sin(t * 0.8) * 7 * F);
     var a = A0 - t * SPEED;
     var ca = Math.cos(a), sa = Math.sin(a);
     drawBackdrop(t);
     drawDots(ca, sa);
     for (var i = 0; i < LINKS.length; i++) drawLink(LINKS[i], ca, sa, t);
     for (var j = 0; j < NODES.length; j++) drawNode(NODES[j], ca, sa, t);
+    ctx.restore();
   }
 
   // Boucle d'animation, active seulement quand le globe est visible.

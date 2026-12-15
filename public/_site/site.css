@@ -345,6 +345,38 @@ body.app { height: 100vh; overflow: hidden; }
 
 .url-form { flex: 1; display: flex; gap: 10px; min-width: 0; }
 
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255,255,255,.035);
+}
+
+.main-nav-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .2s, background .2s, border-color .2s, transform .2s;
+}
+
+.main-nav-link:hover { color: var(--text); background: rgba(255,255,255,.06); transform: translateY(-1px); }
+.main-nav-link.is-active { color: #fff; background: var(--red); box-shadow: 0 5px 18px rgba(255,45,61,.24); }
+.navbar .loader { display: none; }
+.navbar:has(.loader.active) .loader { display: flex; }
+
 .url-input {
   flex: 1;
   min-width: 0;
@@ -448,6 +480,7 @@ body.app { height: 100vh; overflow: hidden; }
   pointer-events: none;
   opacity: 0;
   animation: fade-in 1.8s var(--ease-out) 0.25s forwards;
+  transform-origin: 50% 50%;
 }
 
 /* Assombrit la zone du texte pour le garder lisible, fond fondu en bas.
@@ -622,7 +655,7 @@ body.app { height: 100vh; overflow: hidden; }
 
 /* Mobile et tablette : texte en haut, globe entier en dessous */
 @media (max-width: 999px) {
-  .welcome .hero { align-items: flex-start; padding-bottom: calc(min(88vw, 560px) + 90px); }
+  .welcome .hero { align-items: flex-start; padding-bottom: calc(min(66vw, 420px) + 70px); }
   .scroll-hint { display: none; }
 }
 
@@ -1128,11 +1161,12 @@ body.app { height: 100vh; overflow: hidden; }
 }
 
 @media (max-width: 640px) {
-  .navbar { gap: 10px; padding: 0 12px; }
+  .navbar { gap: 8px; padding: 0 10px; }
   .navbar .brand span { display: none; }
   .loader { min-width: auto; }
   .loader-label { display: none; }
-  #homeBtn { display: none; }
+  .main-nav { gap: 2px; padding: 3px; }
+  .main-nav-link { min-height: 34px; padding: 0 10px; font-size: 12px; }
   .hero { min-height: 0; padding: 64px 0 88px; }
   .hero-form { flex-direction: column; border-radius: 22px; }
   .hero-form .btn { width: 100%; }
@@ -1143,6 +1177,12 @@ body.app { height: 100vh; overflow: hidden; }
   .cta { padding: 56px 22px; }
   .footer-grid { grid-template-columns: 1fr; }
   .faq details p { padding-right: 0; }
+}
+
+@media (max-width: 370px) {
+  .navbar { gap: 5px; padding: 0 7px; }
+  .navbar .brand-logo { height: 24px; }
+  .main-nav-link { min-height: 32px; padding: 0 8px; font-size: 11px; }
 }
 
 /* ---------- Moins d'animations ---------- */
