@@ -108,8 +108,9 @@
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  // Affiche une bannière 300x250 pendant `task`, au moins `minMs`, puis rend
-  // le résultat de `task`. Sans zone 300x250 : rend `task` tel quel.
+  // Affiche une bannière 300x250 pendant `minMs`, puis rend le résultat de
+  // `task`. La fenêtre n'attend jamais `task` (un modèle ou un site lent la
+  // laisserait ouverte) ; elle se ferme plus tôt si `task` échoue.
   async function interstitial(task, options) {
     const opts = options || {};
     const minMs = opts.minMs || 5000;
@@ -137,17 +138,15 @@
     const end = Date.now() + minMs;
     const tick = () => {
       const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-      count.textContent = left ? "Publicité · encore " + left + " s" : "Publicité · presque prêt…";
+      count.textContent = "Publicité · encore " + left + " s";
     };
     tick();
     const timer = setInterval(tick, 250);
-    try {
-      const results = await Promise.all([task, wait(minMs)]);
-      return results[0];
-    } finally {
-      clearInterval(timer);
-      overlay.remove();
-    }
+    const failed = new Promise((resolve) => Promise.resolve(task).catch(resolve));
+    await Promise.race([wait(minMs), failed]);
+    clearInterval(timer);
+    overlay.remove();
+    return task;
   }
 
   window.aproxyAds = { interstitial, openDirectLink };

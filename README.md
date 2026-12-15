@@ -355,13 +355,15 @@ clé n'est jamais envoyée au navigateur, ni écrite dans les logs ou le dépôt
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `NVIDIA_API_KEY` | — | clé `nvapi-…` ; sans elle, le chat est désactivé |
-| `NVIDIA_MODELS` | liste de `chat.js` | modèles proposés, séparés par des virgules (`éditeur/modèle`) |
+| `NVIDIA_MODELS` | 4 modèles Nemotron (`chat.js`) | modèles proposés, séparés par des virgules (`éditeur/modèle`) |
 | `CHAT_RPM` | `35` | messages par minute pour tout le site ; à régler sous la limite de la clé |
 | `CHAT_DAILY_PER_IP` | `100` | messages par jour et par visiteur |
 | `NVIDIA_BASE_URL` | `https://integrate.api.nvidia.com/v1` | autre API compatible OpenAI, ou faux serveur pour les tests |
 
 - Le catalogue NVIDIA est relu toutes les heures : un modèle retiré disparaît de
   la liste.
+- Un modèle qui n'a rien renvoyé au bout de 25 s est abandonné, avec un message
+  qui propose d'en changer. La fenêtre de pub se ferme à 5 s dans tous les cas.
 - Limites fixes : 8 messages par minute et 2 réponses à la fois par visiteur,
   30 messages et 32 000 caractères par conversation. Les appels venant d'un
   autre site sont refusés. Les compteurs sont en mémoire et repartent de zéro au

@@ -217,6 +217,10 @@
       if (nearBottom) log.scrollTop = log.scrollHeight;
     };
 
+    const slow = setTimeout(() => {
+      if (!answer) body.textContent = "Le modèle met du temps à répondre…";
+    }, 8_000);
+
     let failure = "";
     try {
       const opening = openStream(historyToSend(), controller.signal);
@@ -240,6 +244,7 @@
     } catch (err) {
       if (!controller.signal.aborted) failure = err instanceof TypeError ? "Connexion perdue. Réessaie." : err.message;
     }
+    clearTimeout(slow);
     if (frame) cancelAnimationFrame(frame);
     if (running === controller) running = null;
     // « Nouvelle conversation » pendant la réponse : celle-ci n'est plus affichée.

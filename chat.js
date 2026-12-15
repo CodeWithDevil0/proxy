@@ -5,17 +5,14 @@ const express = require("express");
 
 const DEFAULT_BASE = "https://integrate.api.nvidia.com/v1";
 
-// Modèles de conversation proposés. Ceux que NVIDIA retire de son catalogue
-// sont masqués automatiquement ; NVIDIA_MODELS remplace cette liste.
+// Modèles de conversation proposés : ceux de NVIDIA seulement. Ceux que NVIDIA
+// retire de son catalogue sont masqués automatiquement ; la variable
+// NVIDIA_MODELS remplace cette liste.
 const DEFAULT_MODELS = [
   { id: "nvidia/nemotron-3.5-lightning-30b-a3b", name: "Nemotron 3.5 Lightning 30B", maker: "NVIDIA" },
+  { id: "nvidia/nemotron-3.5-super-vl-120b-a12b", name: "Nemotron 3.5 Super 120B", maker: "NVIDIA" },
   { id: "nvidia/nemotron-3-ultra-550b-a55b", name: "Nemotron 3 Ultra 550B", maker: "NVIDIA" },
-  { id: "mistralai/mistral-large-4-1t-a52b", name: "Mistral Large 4", maker: "Mistral AI" },
-  { id: "moonshotai/kimi-k3.1-pro", name: "Kimi K3.1 Pro", maker: "Moonshot AI" },
-  { id: "qwen/qwen4-35b-a3b", name: "Qwen4 35B", maker: "Qwen" },
-  { id: "z-ai/glm-5.3-flash", name: "GLM 5.3 Flash", maker: "Z.ai" },
-  { id: "minimaxai/minimax-m3.1-flash", name: "MiniMax M3.1 Flash", maker: "MiniMax" },
-  { id: "google/gemma-3-12b-it", name: "Gemma 3 12B", maker: "Google" },
+  { id: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", name: "Nemotron 3 Nano 30B (raisonnement)", maker: "NVIDIA" },
 ];
 
 const SYSTEM_PROMPT =
@@ -26,7 +23,7 @@ const MAX_MESSAGES = 30;
 const MAX_MESSAGE_CHARS = 8_000;
 const MAX_TOTAL_CHARS = 32_000;
 const MAX_TOKENS = 4096;
-const FIRST_BYTE_TIMEOUT_MS = 60_000;
+const FIRST_BYTE_TIMEOUT_MS = 25_000;
 const IDLE_TIMEOUT_MS = 60_000;
 const CATALOG_REFRESH_MS = 60 * 60 * 1000;
 
@@ -110,12 +107,13 @@ function parseMessages(input) {
   return { messages };
 }
 
+// Jamais 502 ni 504 : Cloudflare peut remplacer ces réponses par sa propre page.
 function upstreamError(status) {
   if (status === 429) return [429, "Le modèle est très demandé. Réessaie dans une minute ou change de modèle."];
-  if (status === 404 || status === 410) return [502, "Ce modèle n'est plus disponible. Choisis-en un autre."];
-  if (status === 400 || status === 422) return [502, "Ce modèle a refusé la demande. Essaie un autre modèle."];
+  if (status === 404 || status === 410) return [503, "Ce modèle n'est plus disponible. Choisis-en un autre."];
+  if (status === 400 || status === 422) return [503, "Ce modèle a refusé la demande. Essaie un autre modèle."];
   if (status === 401 || status === 402 || status === 403) return [503, "Le chat est momentanément indisponible."];
-  return [502, "Le modèle ne répond pas. Réessaie ou change de modèle."];
+  return [503, "Le modèle ne répond pas. Réessaie ou change de modèle."];
 }
 
 // Lit le flux SSE de NVIDIA et appelle onData pour chaque bloc JSON.
@@ -266,7 +264,7 @@ function registerChatRoutes(app) {
       if (res.destroyed) return;
       console.error(`Chat : échec pour ${model.id} :`, err.name, err.message);
       const message = "Le modèle ne répond pas. Réessaie ou change de modèle.";
-      if (!res.headersSent) return res.status(504).json({ error: message });
+      if (!res.headersSent) return res.status(503).json({ error: message });
       send({ error: message });
       res.end();
     } finally {
