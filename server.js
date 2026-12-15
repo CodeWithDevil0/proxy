@@ -1140,11 +1140,13 @@ app.get("/health", (req, res) => {
 });
 
 // /~/sj/... n'atteint le serveur que si le Service Worker ne contrôle pas la
-// page : l'identifiant de frame est généré à l'exécution et n'existe que dans
-// le worker. Rien à servir ici, on renvoie l'utilisateur à l'interface.
+// page. Ne redirige pas vers / : dans l'iframe Scramjet, cela réafficherait
+// l'accueil avec une seconde barre de navigation.
 app.get(/^\/~\/sj\//, (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  res.redirect(302, "/");
+  res.status(503).type("text/plain").send(
+    "Le proxy n'a pas démarré correctement. Recharge la page et réessaie."
+  );
 });
 
 // Schéma path-based (__cpo) + récupération des requêtes sans __cpo
