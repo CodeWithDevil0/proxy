@@ -200,10 +200,17 @@ URL va dans `ADS_DIRECT_LINK` sur Render.
   code Adsterra d'origine : leur globale `atOptions` ne se mélange pas d'une
   bannière à l'autre.
 - **Une annonce ne peut pas remplacer la page d'aproxy.** Toutes les iframes
-  d'annonces sont en `sandbox` sans `allow-top-navigation` ni
-  `allow-same-origin` (attribut dans `ads.js`, en-tête CSP sur la route). Ne pas
-  ajouter `allow-same-origin` : l'iframe est servie par aproxy et pourrait
-  retirer son propre sandbox. Un clic ouvre un nouvel onglet.
+  d'annonces sont en `sandbox` sans `allow-top-navigation` (attribut dans
+  `ads.js`, en-tête CSP sur la route). Un clic ouvre un nouvel onglet.
+  - Bloc natif : pas de `allow-same-origin`, isolation complète. Comme
+    `document.cookie` et `localStorage` y sont interdits, `adMemoryStorage()`
+    (`server.js`) les remplace par un stockage en mémoire : sans lui, le bloc
+    plante et reste vide.
+  - Bannières : `allow-same-origin` est nécessaire, sinon le cadre reste vide
+    (Adsterra écrit dans une sous-iframe `about:blank`). Limite : une bannière
+    peut encore lire la page d'aproxy, et un script qui viserait exprès ce
+    sandbox pourrait le retirer. Pour une isolation complète, servir
+    `/_site/slot/` depuis un sous-domaine.
 - **Les annonces sont chargées d'office**, sans bandeau de consentement depuis le
   15/12/2026. L'ancienne clé `localStorage` `aproxy.adsConsent` n'est plus lue :
   un ancien refus ne bloque plus rien. La section 4 de `/confidentialite` décrit

@@ -156,6 +156,7 @@ const ADSTERRA = {
 function adsHead(file) {
   if (!ADS_ENABLED) return "";
   const cfg = {
+    v: ASSET_VERSION,
     native: true,
     directLink: file === "mail.html" ? ADSTERRA.directLink : "",
     banners: Object.keys(ADSTERRA.banners),
@@ -166,8 +167,8 @@ function adsHead(file) {
   );
 }
 
-// Mêmes droits que SANDBOX dans ads.js : ni navigation de la page parente, ni
-// origine d'aproxy. Couvre aussi une page de bannière ouverte directement.
+// Mêmes droits que SANDBOX et BANNER_SANDBOX dans ads.js : jamais de navigation
+// de la page parente ; allow-same-origin pour les bannières seulement.
 const AD_SANDBOX_CSP = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox";
 
 // Page servie dans l'iframe d'une annonce : le code Adsterra d'origine, seul.
@@ -179,12 +180,61 @@ const AD_LINKS_BLANK =
   `if (a) a.target = "_blank";` +
   `}, true);</script>\n`;
 
+// Sans allow-same-origin, lire document.cookie ou localStorage lève une
+// SecurityError, et le script du bloc natif s'arrête avant de demander ses
+// annonces. On les remplace par un stockage en mémoire, perdu avec la page.
+function adMemoryStorage() {
+  function blocked(read) {
+    try {
+      read();
+      return false;
+    } catch (e) {
+      return true;
+    }
+  }
+  if (blocked(() => document.cookie)) {
+    const jar = new Map();
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: () => Array.from(jar, ([name, value]) => name + "=" + value).join("; "),
+      set: (line) => {
+        const parts = String(line).split(";");
+        const eq = parts[0].indexOf("=");
+        if (eq < 1) return;
+        const name = parts[0].slice(0, eq).trim();
+        const attrs = parts.slice(1).join(";");
+        const maxAge = /max-age\s*=\s*(-?\d+)/i.exec(attrs);
+        const expires = /expires\s*=\s*([^;]+)/i.exec(attrs);
+        const expired = maxAge ? Number(maxAge[1]) <= 0 : expires && Date.parse(expires[1]) <= Date.now();
+        if (expired) jar.delete(name);
+        else jar.set(name, parts[0].slice(eq + 1).trim());
+      },
+    });
+  }
+  ["localStorage", "sessionStorage"].forEach((name) => {
+    if (!blocked(() => window[name])) return;
+    const items = new Map();
+    const storage = {
+      getItem: (key) => (items.has(String(key)) ? items.get(String(key)) : null),
+      setItem: (key, value) => void items.set(String(key), String(value)),
+      removeItem: (key) => void items.delete(String(key)),
+      clear: () => items.clear(),
+      key: (index) => Array.from(items.keys())[index] ?? null,
+      get length() {
+        return items.size;
+      },
+    };
+    Object.defineProperty(window, name, { configurable: true, value: storage });
+  });
+}
+const AD_MEMORY_STORAGE = `<script>(${adMemoryStorage})();</script>\n`;
+
 function adSlotPage(body, css) {
   return (
     `<!DOCTYPE html>\n<html><head><meta charset="utf-8" /><meta name="robots" content="noindex" />` +
     `<base target="_blank" />` +
     `<style>html,body{margin:0;padding:0;overflow:hidden;background:transparent}${css || ""}</style></head><body>\n` +
-    `${AD_LINKS_BLANK}${body}</body></html>\n`
+    `${AD_MEMORY_STORAGE}${AD_LINKS_BLANK}${body}</body></html>\n`
   );
 }
 
@@ -206,9 +256,11 @@ function adsterraNativePage() {
   const { src, container } = ADSTERRA.native;
   return adSlotPage(
     `<div id="${container}"></div>\n` +
-      `<script>new ResizeObserver(function () {` +
-      `parent.postMessage({ apxAdHeight: document.body.offsetHeight }, "*");` +
-      `}).observe(document.body);</script>\n` +
+      // Minuterie en plus : un ResizeObserver peut rester muet hors écran.
+      `<script>(function () {var last = -1;function send() {` +
+      `var h = document.body.offsetHeight;if (h === last) return;last = h;` +
+      `parent.postMessage({ apxAdHeight: h }, "*");}` +
+      `new ResizeObserver(send).observe(document.body);setInterval(send, 1000);})();</script>\n` +
       `<script async data-cfasync="false" src="${src}"></script>\n`,
     "body{color:#f4f4f5;font-family:system-ui,sans-serif}"
   );
@@ -1139,9 +1191,9 @@ app.get("/_site/slot/:size", (req, res, next) => {
     page = adsterraSlotPage(ADSTERRA.banners[size]);
   } else return next();
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.setHeader("Cache-Control", "no-cache");
   res.setHeader("X-Robots-Tag", "noindex");
-  res.setHeader("Content-Security-Policy", AD_SANDBOX_CSP);
+  res.setHeader("Content-Security-Policy", AD_SANDBOX_CSP + (size === "native" ? "" : " allow-same-origin"));
   res.send(page);
 });
 

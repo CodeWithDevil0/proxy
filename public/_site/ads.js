@@ -23,15 +23,17 @@
     return Array.isArray(cfg.banners) && cfg.banners.indexOf(size) !== -1;
   }
 
-  // Ni allow-top-navigation (la pub remplacerait la page), ni allow-same-origin
-  // (l'iframe est servie par aproxy : elle pourrait retirer son propre sandbox).
+  // Jamais allow-top-navigation : la pub remplacerait la page.
   const SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
+  // Les bannières Adsterra écrivent dans une sous-iframe about:blank : sans
+  // allow-same-origin, elles restent vides. Le bloc natif s'en passe.
+  const BANNER_SANDBOX = SANDBOX + " allow-same-origin";
   const NATIVE_MAX_HEIGHT = 1600;
 
   function adFrame(name) {
     const frame = document.createElement("iframe");
-    frame.setAttribute("sandbox", SANDBOX);
-    frame.src = "/_site/slot/" + name;
+    frame.setAttribute("sandbox", name === "native" ? SANDBOX : BANNER_SANDBOX);
+    frame.src = "/_site/slot/" + name + "?v=" + cfg.v;
     frame.title = "Publicité";
     frame.setAttribute("scrolling", "no");
     frame.className = "apx-ad-frame";
