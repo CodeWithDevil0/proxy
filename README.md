@@ -9,7 +9,7 @@ Il regroupe trois services :
 |---|---|---|
 | Proxy web (Scramjet + Wisp, repli unblocker) | `/` | ci-dessous |
 | Boîtes e-mail temporaires (24 h) | `/mail` | [Boîtes e-mail temporaires](#boîtes-e-mail-temporaires) |
-| Publicité Adsterra, après consentement | accueil et `/mail` | [Publicité Adsterra](#publicité-adsterra) |
+| Publicité Adsterra, chargée d'office | accueil et `/mail` | [Publicité Adsterra](#publicité-adsterra) |
 
 Toutes les variables d'environnement sont récapitulées dans
 [Variables d'environnement](#variables-denvironnement).
@@ -199,10 +199,10 @@ URL va dans `ADS_DIRECT_LINK` sur Render.
 - Chaque bannière tourne dans une iframe `/_site/slot/<taille>` qui contient le
   code Adsterra d'origine : leur globale `atOptions` ne se mélange pas d'une
   bannière à l'autre.
-- **Rien n'est chargé avant le consentement.** `ads.js` affiche un bandeau
-  Accepter / Refuser ; le choix est gardé 6 mois dans `localStorage`
-  (`aproxy.adsConsent`). Le lien « Gérer les cookies » du pied de page le
-  rouvre. Sans accord, les fenêtres de pub (`/mail` et navigation) sont sautées.
+- **Les annonces sont chargées d'office**, sans bandeau de consentement depuis le
+  15/12/2026. L'ancienne clé `localStorage` `aproxy.adsConsent` n'est plus lue :
+  un ancien refus ne bloque plus rien. La section 4 de `/confidentialite` décrit
+  ce fonctionnement.
 - Jamais de publicité dans les pages proxifiées : les zones sont dans `#welcome`,
   masqué pendant la navigation, et le lien direct n'est que sur `/mail`.
 
@@ -545,7 +545,7 @@ test, dont le réseau est filtré. À confirmer sur le déploiement Render.
   Resend, passe le webhook et s'affiche sur `/mail`.
 - **Signature du webhook** en local : bon secret `200`, autre secret `401`,
   sans en-têtes Svix `401`.
-- **Publicité** en local : rien n'est chargé avant le choix ; après Accepter, la
+- **Publicité** en local (ancienne version, avec bandeau) : rien n'est chargé avant le choix ; après Accepter, la
   bannière et la native sont posées, la fenêtre 300x250 de `/mail` dure 5 s puis
   se ferme, le popunder n'est présent que sur `/mail` ; refus et consentement
   expiré (plus de 6 mois) se comportent comme prévu. L'affichage réel des

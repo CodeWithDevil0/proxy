@@ -110,8 +110,8 @@ function adsenseSlot() {
 
 // ---------------------------------------------------------------------------
 // Adsterra — zones de l'éditeur aproxy.art (codes publics, visibles dans les
-// pages). Rien n'est chargé avant le consentement du visiteur : la décision et
-// le placement sont dans public/_site/ads.js.
+// pages). Chargées d'office, sans bandeau de consentement ; le placement est
+// dans public/_site/ads.js.
 //   - bannières : une iframe par bannière (/_site/slot/<taille>), car le code
 //     Adsterra lit la globale atOptions ; isolées, elles ne se mélangent pas ;
 //   - native    : script + conteneur posés dans la page d'accueil ;
@@ -1127,7 +1127,7 @@ const server = app.listen(PORT, () => {
   console.log(
     `  AdSense      : ${ADSENSE_CLIENT ? ADSENSE_CLIENT + (ADSENSE_SLOT ? " / bloc " + ADSENSE_SLOT : " (annonces auto)") : "désactivé"}`
   );
-  console.log(`  Adsterra     : ${ADS_ENABLED ? "actif (après consentement)" : "désactivé (ADS=off)"}`);
+  console.log(`  Adsterra     : ${ADS_ENABLED ? "actif" : "désactivé (ADS=off)"}`);
   console.log(
     `  Lien direct  : ${ADS_ENABLED && ADSTERRA.directLink ? "clic sur « Créer une adresse » (/mail)" : "aucun (ADS_DIRECT_LINK vide)"}`
   );

@@ -1,7 +1,6 @@
 // Publicité Adsterra sur les pages d'aproxy (jamais dans les pages proxifiées).
 // La config vient du serveur (window.APROXY_ADS, voir adsHead dans server.js).
-// Rien n'est chargé avant le consentement du visiteur ; le choix est gardé
-// 6 mois dans localStorage, puis redemandé (recommandation CNIL).
+// Les annonces sont chargées d'office, sans bandeau de consentement.
 //
 // Zones posées dans les pages : <div class="apx-ad" data-ad-slot="...">
 //   banner : 728x90 sur grand écran, 320x50 sinon
@@ -17,27 +16,6 @@
 (() => {
   const cfg = window.APROXY_ADS;
   if (!cfg) return;
-
-  const STORE_KEY = "aproxy.adsConsent";
-  const MAX_AGE_MS = 182 * 24 * 60 * 60 * 1000;
-  let loaded = false;
-
-  function readConsent() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-      if (!saved || (saved.c !== "granted" && saved.c !== "denied")) return "";
-      if (!(Date.now() - saved.t < MAX_AGE_MS)) return "";
-      return saved.c;
-    } catch (e) {
-      return "";
-    }
-  }
-
-  function writeConsent(choice) {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ c: choice, t: Date.now() }));
-    } catch (e) {}
-  }
 
   function hasBanner(size) {
     return Array.isArray(cfg.banners) && cfg.banners.indexOf(size) !== -1;
@@ -86,12 +64,6 @@
     slot.classList.add("is-filled");
   }
 
-  function loadAds() {
-    if (loaded) return;
-    loaded = true;
-    document.querySelectorAll("[data-ad-slot]").forEach(fillSlot);
-  }
-
   // Lien direct : un onglet au plus toutes les 24 h par visiteur. À appeler
   // de façon synchrone dans le gestionnaire du clic, sinon le navigateur
   // bloque l'ouverture.
@@ -99,7 +71,7 @@
   const DIRECT_EVERY_MS = 24 * 60 * 60 * 1000;
 
   function openDirectLink() {
-    if (!cfg.directLink || readConsent() !== "granted") return;
+    if (!cfg.directLink) return;
     try {
       const last = Number(localStorage.getItem(DIRECT_KEY)) || 0;
       if (Date.now() - last < DIRECT_EVERY_MS) return;
@@ -108,51 +80,16 @@
     window.open(cfg.directLink, "_blank", "noopener");
   }
 
-  function showConsent() {
-    if (document.getElementById("apxConsent")) return;
-    const bar = document.createElement("div");
-    bar.id = "apxConsent";
-    bar.className = "apx-consent";
-    bar.setAttribute("role", "dialog");
-    bar.setAttribute("aria-label", "Publicité et cookies");
-    bar.innerHTML =
-      '<p>aproxy est gratuit grâce à la publicité. Avec votre accord, notre régie (Adsterra) ' +
-      "et ses partenaires utilisent des cookies et des identifiants pour afficher et mesurer " +
-      'des annonces. <a href="/confidentialite#publicite">En savoir plus</a></p>' +
-      '<div class="apx-consent-actions">' +
-      '<button class="btn" type="button" data-choice="denied">Refuser</button>' +
-      '<button class="btn" type="button" data-choice="granted">Accepter</button>' +
-      "</div>";
-    bar.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-choice]");
-      if (!button) return;
-      const choice = button.getAttribute("data-choice");
-      writeConsent(choice);
-      bar.remove();
-      if (choice === "granted") loadAds();
-      else if (loaded) location.reload(); // retire les scripts déjà chargés
-    });
-    document.body.append(bar);
-  }
-
-  // Lien « Gérer les cookies » du pied de page.
-  document.addEventListener("click", (event) => {
-    const link = event.target.closest("[data-ads-consent]");
-    if (!link) return;
-    event.preventDefault();
-    showConsent();
-  });
-
   function wait(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   // Affiche une bannière 300x250 pendant `task`, au moins `minMs`, puis rend
-  // le résultat de `task`. Sans consentement : rend `task` tel quel.
+  // le résultat de `task`. Sans zone 300x250 : rend `task` tel quel.
   async function interstitial(task, options) {
     const opts = options || {};
     const minMs = opts.minMs || 5000;
-    if (readConsent() !== "granted" || !hasBanner("300x250")) return task;
+    if (!hasBanner("300x250")) return task;
 
     const overlay = document.createElement("div");
     overlay.className = "apx-interstitial";
@@ -191,7 +128,5 @@
 
   window.aproxyAds = { interstitial, openDirectLink };
 
-  const consent = readConsent();
-  if (consent === "granted") loadAds();
-  else if (!consent) showConsent();
+  document.querySelectorAll("[data-ad-slot]").forEach(fillSlot);
 })();
