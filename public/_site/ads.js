@@ -12,7 +12,8 @@
 // ouvre un nouvel onglet.
 // API pour les autres scripts :
 //   window.aproxyAds.interstitial(promesse), appelée par mail-client.js
-//     (création de boîte) et proxy-client.js (URL ou recherche envoyée) ;
+//     (création de boîte), chat-client.js (premier message d'une conversation)
+//     et proxy-client.js (URL ou recherche envoyée) ;
 //   window.aproxyAds.openDirectLink(), appelée par mail-client.js au clic sur
 //     « Créer une adresse » : ouvre le lien direct (page /mail seulement).
 (() => {

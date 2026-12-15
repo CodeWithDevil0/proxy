@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0a0b" />
+  <title>Chat IA gratuit — aproxy</title>
+  <meta name="description" content="Discutez gratuitement avec plusieurs modèles d'intelligence artificielle, sans inscription, et choisissez celui qui vous convient." />
+  <link rel="icon" type="image/png" sizes="32x32" href="/_site/favicon-32x32.png" />
+  <link rel="stylesheet" href="/_site/site.css?v=<!--ASSET_V-->" />
+  <script>document.documentElement.classList.add("js");</script>
+  <script src="/_site/motion.js?v=<!--ASSET_V-->" defer></script>
+  <!--ADSENSE_HEAD-->
+  <!--ADS_HEAD-->
+</head>
+<body class="page">
+  <!--SITE_HEADER-->
+  <main class="container chat-page">
+    <section class="page-hero">
+      <span class="eyebrow">Aproxy · Chat IA</span>
+      <h1>Pose ta question. <span class="accent">Choisis ton IA.</span></h1>
+    </section>
+
+    <section class="chat-panel" aria-label="Conversation">
+      <div class="chat-topline">
+        <label class="chat-model">
+          <span>Modèle</span>
+          <select id="chatModel" disabled><option>Chargement…</option></select>
+        </label>
+        <button class="btn" id="chatNew" type="button">Nouvelle conversation</button>
+      </div>
+
+      <div class="chat-log" id="chatLog" role="log" aria-live="polite" tabindex="0" aria-label="Messages"></div>
+      <p class="chat-error" id="chatError" role="alert" hidden></p>
+
+      <form class="chat-form" id="chatForm">
+        <textarea id="chatInput" rows="1" maxlength="8000" placeholder="Écris ton message…" aria-label="Ton message" enterkeyhint="send"></textarea>
+        <button class="btn btn-primary" id="chatSend" type="submit" disabled>Envoyer</button>
+      </form>
+      <p class="chat-note">
+        Les réponses sont produites par une IA et peuvent être fausses. Tes messages sont envoyés à NVIDIA,
+        qui fait tourner les modèles : n'y mets rien de personnel.
+        <a href="/confidentialite#chat">En savoir plus</a>
+      </p>
+    </section>
+  </main>
+  <!--SITE_FOOTER-->
+  <script src="/chat-client.js?v=<!--ASSET_V-->" defer></script>
+</body>
+</html>

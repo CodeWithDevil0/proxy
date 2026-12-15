@@ -3,12 +3,13 @@
 Site [aproxy.art](https://aproxy.art) : un serveur Node.js/Express déployé sur
 **Render.com** depuis le dépôt GitHub `CodeWithDevil0/proxy`, branche `main`.
 
-Il regroupe trois services :
+Il regroupe quatre services :
 
 | Service | Où | Section |
 |---|---|---|
 | Proxy web (Scramjet + Wisp, repli unblocker) | `/` | ci-dessous |
 | Boîtes e-mail temporaires (24 h) | `/mail` | [Boîtes e-mail temporaires](#boîtes-e-mail-temporaires) |
+| Chat IA (modèles NVIDIA, au choix) | `/chat` | [Chat IA](#chat-ia) |
 | Publicité Adsterra, chargée d'office | accueil et `/mail` | [Publicité Adsterra](#publicité-adsterra) |
 
 Toutes les variables d'environnement sont récapitulées dans
@@ -121,10 +122,12 @@ versions alpha de Scramjet 3.0.0 / controller 0.2.0.
 ├── package.json              # dépendances + script "start"
 ├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo, pages, publicité
 ├── mail.js                   # boîtes e-mail temporaires : API, webhook Resend, PostgreSQL
+├── chat.js                   # chat IA : relais vers l'API NVIDIA, limites d'usage
 ├── .env.example              # variables de la partie mail (sans valeurs secrètes)
 ├── views/                    # pages rendues par le serveur (marqueurs <!--...--> remplacés)
 │   ├── index.html            # interface du proxy + page d'accueil (hero, FAQ…)
 │   ├── mail.html             # /mail
+│   ├── chat.html             # /chat
 │   ├── guide.html            # /guide
 │   ├── a-propos.html         # /a-propos
 │   ├── conditions.html       # /conditions
@@ -134,6 +137,7 @@ versions alpha de Scramjet 3.0.0 / controller 0.2.0.
 ├── public/
 │   ├── _site/                # site.css, motion.js, globe.js, ads.js, logotext.png, logo-mark.png, favicon-32x32.png
 │   ├── mail-client.js        # interface de /mail (création, actualisation toutes les 10 s)
+│   ├── chat-client.js        # interface de /chat (choix du modèle, réponse au fil de l'eau)
 │   ├── page-shim.js          # correctif exécuté en tête de chaque page proxifiée (View Transitions)
 │   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
 │   ├── sw.js                 # Service Worker (servi à la racine, scope /)
@@ -161,6 +165,9 @@ directement depuis `node_modules`.
 | `POST /api/mailboxes` | crée une boîte ; rend l'adresse et un jeton (1 création / 15 s par IP) |
 | `GET /api/mailboxes` | messages de la boîte (`Authorization: Bearer <jeton>`) |
 | `POST /api/webhooks/resend` | webhook Resend `email.received`, signature Svix vérifiée |
+| `/chat` | chat IA |
+| `GET /api/chat/models` | modèles proposés, et `ready: false` si la clé manque |
+| `POST /api/chat` | envoie la conversation, rend la réponse en flux (`text/event-stream`) |
 | `/api/health` | `{"status":"ok","tempMail":"ready"}` ou `"setup-required"` |
 | `/_site/*` | CSS, animations, globe, logos PNG et favicon (cache 1 an avec `?v=`) |
 | `/favicon.ico` | favicon 32x32 (PNG) |
@@ -187,6 +194,7 @@ l'éditeur `aproxy.art`) sont dans l'objet `ADSTERRA` de `server.js`.
 | Bannière 160x600 | accueil, colonne gauche de la FAQ (sous le titre, reste visible au défilement) | au-dessus de 900 px de large seulement ; pour la retirer, mettre en commentaire la ligne `data-ad-slot="skyscraper"` de `views/index.html` |
 | Bannière 300x250 | `/mail`, fenêtre de 5 s au clic sur « Créer une adresse » | `aproxyAds.interstitial()` appelée par `mail-client.js` |
 | Bannière 300x250 | accueil et barre du proxy, fenêtre de 5 s à chaque URL ou recherche envoyée (formulaires, suggestions) | `aproxyAds.interstitial()` appelée par `navigate()` de `proxy-client.js` ; le site se charge derrière pendant ce temps, et la fenêtre se ferme aussitôt si le proxy échoue |
+| Bannière 300x250 | `/chat`, fenêtre de 5 s au premier message de chaque conversation | `aproxyAds.interstitial()` appelée par `chat-client.js` ; la réponse se prépare derrière |
 | Lien direct (Smartlink) | `/mail`, nouvel onglet au clic sur « Créer une adresse », et nulle part ailleurs | `aproxyAds.openDirectLink()` appelée par `mail-client.js` avant tout `await` (sinon bloqué par le navigateur) ; 1 onglet par 24 h et par visiteur (`localStorage` `aproxy.directLinkAt`) ; URL dans `ADS_DIRECT_LINK`, vide = rien ne s'ouvre |
 
 Le script popunder d'Adsterra n'est plus chargé : il pose un calque
@@ -338,6 +346,29 @@ dans Resend (**Webhooks** → l'endpoint) et lire la réponse :
 Après correction, rejouer la livraison depuis Resend : chaque tentative porte un
 nouvel horodatage, et les doublons sont ignorés (`ON CONFLICT DO NOTHING`).
 
+## Chat IA
+
+`/chat` discute avec les modèles de l'API NVIDIA (build.nvidia.com). Le
+navigateur parle à `/api/chat` ; `chat.js` ajoute la clé et appelle NVIDIA. La
+clé n'est jamais envoyée au navigateur, ni écrite dans les logs ou le dépôt.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `NVIDIA_API_KEY` | — | clé `nvapi-…` ; sans elle, le chat est désactivé |
+| `NVIDIA_MODELS` | liste de `chat.js` | modèles proposés, séparés par des virgules (`éditeur/modèle`) |
+| `CHAT_RPM` | `35` | messages par minute pour tout le site ; à régler sous la limite de la clé |
+| `CHAT_DAILY_PER_IP` | `100` | messages par jour et par visiteur |
+| `NVIDIA_BASE_URL` | `https://integrate.api.nvidia.com/v1` | autre API compatible OpenAI, ou faux serveur pour les tests |
+
+- Le catalogue NVIDIA est relu toutes les heures : un modèle retiré disparaît de
+  la liste.
+- Limites fixes : 8 messages par minute et 2 réponses à la fois par visiteur,
+  30 messages et 32 000 caractères par conversation. Les appels venant d'un
+  autre site sont refusés. Les compteurs sont en mémoire et repartent de zéro au
+  redémarrage.
+- La conversation reste dans l'onglet (`sessionStorage`) ; le serveur ne
+  l'enregistre pas.
+
 ## Anti-veille (Render gratuit)
 
 L'offre gratuite de Render arrête le service après 15 minutes sans requête
@@ -423,6 +454,8 @@ Toutes se règlent sur Render dans **Environment**. Ne jamais les committer :
 | `MAIL_DOMAIN` | pour `/mail` | domaine des adresses, `aproxy.art` | Boîtes e-mail |
 | `RESEND_API_KEY` | pour `/mail` | clé `re_…` en **Full access** | Boîtes e-mail |
 | `RESEND_WEBHOOK_SECRET` | pour `/mail` | secret `whsec_…` du webhook | Boîtes e-mail |
+| `NVIDIA_API_KEY` | pour `/chat` | clé `nvapi-…` | Chat IA |
+| `NVIDIA_MODELS`, `NVIDIA_BASE_URL`, `CHAT_RPM`, `CHAT_DAILY_PER_IP` | non | modèles et limites du chat | Chat IA |
 | `ADS` | non | `off` coupe la publicité Adsterra | Publicité Adsterra |
 | `ADS_DIRECT_LINK` | non | URL https du Smartlink Adsterra, ouvert au clic sur « Créer une adresse » | Publicité Adsterra |
 | `ADSENSE_CLIENT`, `ADSENSE_SLOT` | non | AdSense, désactivé par défaut | Google AdSense |

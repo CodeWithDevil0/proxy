@@ -7,6 +7,7 @@ const cors = require("cors");
 const { Transform } = require("stream");
 const Unblocker = require("unblocker");
 const { registerMailRoutes } = require("./mail");
+const { registerChatRoutes } = require("./chat");
 const { scramjetPath } = require("@mercuryworkshop/scramjet/path");
 const { controllerPath } = require("@mercuryworkshop/scramjet-controller/path");
 const { server: wisp } = require("@mercuryworkshop/wisp-js/server");
@@ -300,13 +301,14 @@ const PAGES = {
   "/": "index.html",
   "/index.html": "index.html",
   "/mail": "mail.html",
+  "/chat": "chat.html",
   "/guide": "guide.html",
   "/a-propos": "a-propos.html",
   "/conditions": "conditions.html",
   "/confidentialite": "confidentialite.html",
   "/mentions-legales": "mentions-legales.html",
 };
-const SITEMAP_PATHS = ["/", "/guide", "/a-propos", "/conditions", "/confidentialite", "/mentions-legales"];
+const SITEMAP_PATHS = ["/", "/chat", "/guide", "/a-propos", "/conditions", "/confidentialite", "/mentions-legales"];
 
 function readView(rel) {
   return fs.promises.readFile(path.join(VIEWS_DIR, rel), "utf8");
@@ -359,6 +361,7 @@ function computeAssetVersion() {
     "_site/ads.js",
     "proxy-client.js",
     "mail-client.js",
+    "chat-client.js",
   ]) {
     try {
       h.update(fs.readFileSync(path.join(__dirname, "public", f)));
@@ -1059,6 +1062,9 @@ app.use(cors());
 // API des boîtes temporaires (route webhook en corps brut pour vérifier Svix).
 registerMailRoutes(app);
 
+// API du chat IA (clé NVIDIA côté serveur uniquement).
+const CHAT_STATUS = registerChatRoutes(app);
+
 // ---------------------------------------------------------------------------
 // Ressources Scramjet / controller / epoxy (versions épinglées : cache 1 jour)
 // ---------------------------------------------------------------------------
@@ -1221,6 +1227,7 @@ const server = app.listen(PORT, () => {
   console.log(
     `  Pages légales: ${SITE_OWNER} / ${SITE_CONTACT} / source ${SITE_SOURCE_URL || "sur demande"}`
   );
+  console.log(`  Chat IA      : ${CHAT_STATUS}`);
   console.log(`  Anti-veille  : ${startKeepAlive()}`);
 });
 
