@@ -20,19 +20,31 @@ const SW_PATH = "/sw.js";
 export const WISP_URL =
   (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/wisp/";
 
-const iframe = document.getElementById("frame");
 const form = document.getElementById("urlForm");
 const input = document.getElementById("urlInput") || document.getElementById("heroInput");
-const homeBtn = document.getElementById("homeBtn");
 const loader = document.getElementById("loader");
 const loaderLabel = document.getElementById("loaderLabel");
 const welcome = document.getElementById("welcome");
 const errorBar = document.getElementById("errorBar");
 const heroForm = document.getElementById("heroForm");
 const heroInput = document.getElementById("heroInput");
+const proxyTabs = document.getElementById("proxyTabs");
+const proxyTabsList = document.getElementById("proxyTabsList");
+const newTabBtn = document.getElementById("newTabBtn");
+const proxyViewport = document.getElementById("proxyViewport");
+const proxyFrameStack = document.getElementById("proxyFrameStack");
+const proxyLoading = document.getElementById("proxyLoading");
+const proxyLoadingTitle = document.getElementById("proxyLoadingTitle");
+const proxyLoadingTarget = document.getElementById("proxyLoadingTarget");
+const proxyLoadingProgress = document.getElementById("proxyLoadingProgress");
+const proxyStepTunnel = document.getElementById("proxyStepTunnel");
+const proxyStepSite = document.getElementById("proxyStepSite");
+const proxyLoadingTip = document.getElementById("proxyLoadingTip");
 
 let readyPromise = null;
-let frame = null;
+let tabs = [];
+let activeTabId = null;
+let nextTabId = 1;
 
 function setLoading(active, label) {
   loader.classList.toggle("active", active);
@@ -47,6 +59,153 @@ function showError(message) {
 function clearError() {
   errorBar.textContent = "";
   errorBar.classList.remove("visible");
+}
+
+function renderTabs() {
+  proxyTabsList.replaceChildren();
+  proxyTabs.hidden = tabs.length === 0;
+  document.body.classList.toggle("has-proxy-tabs", tabs.length > 0);
+
+  tabs.forEach(function (tab) {
+    const item = document.createElement("div");
+    item.className = "proxy-tab" + (tab.id === activeTabId ? " is-active" : "");
+
+    const select = document.createElement("button");
+    select.className = "proxy-tab-select";
+    select.type = "button";
+    select.setAttribute("role", "tab");
+    select.setAttribute("aria-selected", tab.id === activeTabId ? "true" : "false");
+    select.title = tab.label;
+    select.addEventListener("click", function () { activateTab(tab); });
+
+    const favicon = document.createElement("span");
+    favicon.className = "proxy-tab-favicon";
+    favicon.setAttribute("aria-hidden", "true");
+    favicon.textContent = tab.label.charAt(0).toUpperCase() || "A";
+
+    const label = document.createElement("span");
+    label.className = "proxy-tab-label";
+    label.textContent = tab.label;
+    select.append(favicon, label);
+
+    const close = document.createElement("button");
+    close.className = "proxy-tab-close";
+    close.type = "button";
+    close.setAttribute("aria-label", "Fermer " + tab.label);
+    close.title = "Fermer l’onglet";
+    close.textContent = "×";
+    close.addEventListener("click", function (event) { closeTab(tab, event); });
+
+    item.append(select, close);
+    proxyTabsList.append(item);
+  });
+}
+
+function createTab() {
+  if (tabs.length >= 12) {
+    showError("Tu as atteint la limite de 12 onglets. Ferme-en un pour continuer.");
+    return null;
+  }
+  const tab = {
+    id: nextTabId++,
+    label: "Nouvel onglet",
+    url: "",
+    iframe: null,
+    frame: null,
+    loading: false,
+    phase: "tunnel",
+    hasNavigated: false,
+  };
+  tabs.push(tab);
+  return tab;
+}
+
+function createTabFrame(tab) {
+  const frameElement = document.createElement("iframe");
+  frameElement.className = "proxy-frame";
+  frameElement.title = "Page ouverte via aproxy";
+  frameElement.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share");
+  frameElement.setAttribute("allowfullscreen", "");
+  frameElement.addEventListener("load", function () {
+    if (!tab.hasNavigated || frameElement.src === "about:blank") return;
+    tab.loading = false;
+    if (tab.id === activeTabId) {
+      setLoading(false);
+      updateProxyLoading(tab);
+    }
+  });
+  proxyFrameStack.append(frameElement);
+  tab.iframe = frameElement;
+  return frameElement;
+}
+
+function updateProxyLoading(tab) {
+  if (!tab || tab.id !== activeTabId) return;
+  proxyLoading.hidden = !tab.loading;
+  if (!tab.loading) return;
+
+  const waitingForSite = tab.phase === "site";
+  proxyLoadingTitle.textContent = waitingForSite ? "Le site arrive" : "Préparation du tunnel";
+  proxyLoadingTarget.textContent = tab.label;
+  proxyLoadingProgress.style.width = waitingForSite ? "68%" : "30%";
+  proxyStepTunnel.classList.toggle("is-active", !waitingForSite);
+  proxyStepTunnel.classList.toggle("is-done", waitingForSite);
+  proxyStepSite.classList.toggle("is-active", waitingForSite);
+  proxyLoadingTip.textContent = waitingForSite
+    ? "Certains sites répondent lentement à travers un proxy. Si la page reste bloquée, réessaie ou ouvre-la dans un nouvel onglet."
+    : "Aproxy prépare la connexion avant d’ouvrir le site. Le premier démarrage peut prendre quelques secondes.";
+}
+
+function activateTab(tab) {
+  if (!tab) {
+    activeTabId = null;
+    renderTabs();
+    proxyViewport.hidden = true;
+    welcome.classList.remove("hidden");
+    setLoading(false);
+    return;
+  }
+  activeTabId = tab.id;
+  renderTabs();
+  tabs.forEach(function (item) {
+    if (item.iframe) item.iframe.classList.toggle("is-active", item.id === activeTabId);
+  });
+  const hasPage = Boolean(tab.url);
+  welcome.classList.toggle("hidden", hasPage);
+  proxyViewport.hidden = !hasPage;
+  if (hasPage && tab.loading) {
+    setLoading(true, tab.phase === "site" ? "Chargement du site…" : "Connexion au tunnel…");
+    updateProxyLoading(tab);
+  } else {
+    setLoading(false);
+    proxyLoading.hidden = true;
+  }
+}
+
+function closeTab(tab, event) {
+  event.stopPropagation();
+  const index = tabs.indexOf(tab);
+  if (index < 0) return;
+  const wasActive = tab.id === activeTabId;
+  if (tab.iframe) tab.iframe.remove();
+  tabs.splice(index, 1);
+  if (wasActive) activateTab(tabs[Math.max(0, index - 1)] || null);
+  else renderTabs();
+}
+
+function labelForUrl(raw, target) {
+  const value = (raw || "").trim();
+  if (/\s/.test(value)) return value.length > 24 ? value.slice(0, 23) + "…" : value;
+  try {
+    const url = new URL(target);
+    if (url.hostname.endsWith("duckduckgo.com")) {
+      const query = url.searchParams.get("q");
+      if (query) return query.length > 24 ? query.slice(0, 23) + "…" : query;
+    }
+    return url.hostname.replace(/^www\./, "");
+  } catch (e) {
+    return "Page proxy";
+  }
 }
 
 // DuckDuckGo plutot que Google : Google repond par un captcha aux IP de
@@ -156,8 +315,6 @@ async function boot() {
     },
   });
   await controller.wait();
-
-  frame = controller.createFrame(iframe);
   return controller;
 }
 
@@ -167,7 +324,6 @@ function ensureReady() {
   if (!readyPromise) {
     readyPromise = boot().catch(function (err) {
       readyPromise = null;
-      frame = null;
       throw err;
     });
   }
@@ -175,7 +331,8 @@ function ensureReady() {
 }
 
 async function navigate(rawUrl) {
-  const url = normalizeUrl(rawUrl !== undefined ? rawUrl : input.value);
+  const rawValue = rawUrl !== undefined ? rawUrl : input.value;
+  const url = normalizeUrl(rawValue);
   if (!url) {
     input.focus();
     return;
@@ -191,7 +348,17 @@ async function navigate(rawUrl) {
 
   clearError();
   input.value = target;
-  welcome.classList.add("hidden");
+  let tab = tabs.find(function (item) { return item.id === activeTabId; });
+  if (!tab || tab.url) tab = createTab();
+  if (!tab) return;
+  tab.url = target;
+  tab.label = labelForUrl(rawValue, target);
+  tab.loading = true;
+  tab.phase = "tunnel";
+  tab.hasNavigated = false;
+  const frameElement = tab.iframe || createTabFrame(tab);
+  activateTab(tab);
+  updateProxyLoading(tab);
   setLoading(true, "Connexion au tunnel…");
 
   const ready = ensureReady();
@@ -199,16 +366,35 @@ async function navigate(rawUrl) {
     window.aproxyAds.interstitial(ready, { label: "Ouverture du site…" }).catch(function () {});
   }
   try {
-    await ready;
+    const controller = await ready;
+    if (!tab.frame) tab.frame = controller.createFrame(frameElement);
   } catch (err) {
     setLoading(false);
     showError("Proxy indisponible : " + err.message);
-    welcome.classList.remove("hidden");
+    tab.url = "";
+    tab.label = "Nouvel onglet";
+    tab.loading = false;
+    tab.hasNavigated = false;
+    if (tab.iframe) tab.iframe.remove();
+    tab.iframe = null;
+    tab.frame = null;
+    heroInput.value = rawValue;
+    activateTab(tab);
     return;
   }
 
+  tab.phase = "site";
+  updateProxyLoading(tab);
   setLoading(true, "Chargement…");
-  frame.go(target);
+  tab.hasNavigated = true;
+  try {
+    tab.frame.go(target);
+  } catch (err) {
+    tab.loading = false;
+    updateProxyLoading(tab);
+    setLoading(false);
+    showError("Impossible d’ouvrir cette page : " + err.message);
+  }
 }
 
 if (form) {
@@ -229,19 +415,17 @@ if (heroForm) {
   });
 }
 
-if (homeBtn) {
-  homeBtn.addEventListener("click", function () {
-    iframe.src = "about:blank";
-    setLoading(false);
+if (newTabBtn) {
+  newTabBtn.addEventListener("click", function () {
     clearError();
-    welcome.classList.remove("hidden");
+    const tab = createTab();
+    if (!tab) return;
+    activateTab(tab);
+    heroInput.value = "";
     welcome.scrollTop = 0;
+    heroInput.focus();
   });
 }
-
-iframe.addEventListener("load", function () {
-  setLoading(false);
-});
 
 const chips = document.querySelectorAll(".chip");
 for (let i = 0; i < chips.length; i++) {

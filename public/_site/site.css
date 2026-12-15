@@ -11,6 +11,7 @@
 
 :root {
   --bar-h: 64px;
+  --tabs-h: 46px;
   --bg: #0a0a0b;
   --bg-elev: #121214;
   --line: rgba(255, 255, 255, 0.07);
@@ -441,6 +442,7 @@ body.app { height: 100vh; overflow: hidden; }
 }
 
 .error-bar.visible { display: block; animation: rise 0.4s var(--ease-out); }
+body.has-proxy-tabs .error-bar { top: calc(var(--bar-h) + var(--tabs-h)); }
 
 .welcome {
   position: fixed;
@@ -455,17 +457,73 @@ body.app { height: 100vh; overflow: hidden; }
 }
 
 .welcome.hidden { display: none; }
+body.has-proxy-tabs .welcome { top: calc(var(--bar-h) + var(--tabs-h)); height: calc(100vh - var(--bar-h) - var(--tabs-h)); }
+body.has-proxy-tabs .welcome .hero { min-height: calc(100vh - var(--bar-h) - var(--tabs-h)); }
 
-#frame {
+.proxy-tabs {
   position: fixed;
   top: var(--bar-h);
   left: 0;
+  right: 0;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--tabs-h);
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(14,14,16,.96);
+}
+
+.proxy-tabs[hidden], .proxy-viewport[hidden], .proxy-loading[hidden] { display: none !important; }
+.proxy-tabs-list { display: flex; align-items: center; gap: 5px; min-width: 0; height: 100%; overflow-x: auto; scrollbar-width: none; }
+.proxy-tabs-list::-webkit-scrollbar { display: none; }
+.proxy-tab { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 220px; height: 34px; padding: 0 7px 0 12px; border: 1px solid transparent; border-radius: 10px 10px 0 0; color: var(--muted); background: transparent; transition: background .2s, color .2s, border-color .2s; }
+.proxy-tab.is-active { color: var(--text); background: #1b1b1e; border-color: var(--line-2); border-bottom-color: #1b1b1e; }
+.proxy-tab-select { display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; cursor: pointer; }
+.proxy-tab-favicon { width: 14px; height: 14px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 4px; color: #ff7468; font-size: 10px; font-weight: 800; background: rgba(255,255,255,.07); }
+.proxy-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.proxy-tab-close, .proxy-tab-add { display: grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; border: 0; border-radius: 7px; color: var(--muted); background: transparent; font: inherit; font-size: 17px; line-height: 1; cursor: pointer; transition: color .18s, background .18s; }
+.proxy-tab-close:hover, .proxy-tab-add:hover { color: var(--text); background: rgba(255,255,255,.1); }
+.proxy-tab-add { width: 30px; height: 30px; border: 1px solid var(--line); font-size: 20px; }
+
+.proxy-viewport {
+  position: fixed;
+  top: calc(var(--bar-h) + var(--tabs-h));
+  left: 0;
   width: 100vw;
-  height: calc(100vh - var(--bar-h));
-  border: none;
-  background: #ffffff;
+  height: calc(100vh - var(--bar-h) - var(--tabs-h));
   z-index: 1;
 }
+
+.proxy-frame-stack { position: absolute; inset: 0; background: #fff; }
+.proxy-frame { position: absolute; inset: 0; display: none; width: 100%; height: 100%; border: 0; background: #fff; }
+.proxy-frame.is-active { display: block; }
+
+.proxy-loading { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; overflow: auto; padding: 28px 18px; background: radial-gradient(ellipse at 50% 35%, rgba(255,45,61,.12), transparent 48%), rgba(10,10,11,.96); backdrop-filter: blur(18px); }
+.proxy-loading-card { width: min(100%, 520px); padding: clamp(24px, 5vw, 42px); border: 1px solid var(--line-2); border-radius: 22px; background: rgba(20,20,23,.94); box-shadow: 0 30px 100px rgba(0,0,0,.42); text-align: center; }
+.proxy-loading-mark { position: relative; width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 20px; border: 1px solid rgba(255,87,75,.3); border-radius: 17px; background: var(--red-soft); }
+.proxy-loading-mark::before, .proxy-loading-mark::after { content: ""; position: absolute; inset: -7px; border: 1px solid rgba(255,80,74,.25); border-radius: 22px; animation: proxy-orbit 2.8s ease-in-out infinite; }
+.proxy-loading-mark::after { inset: -14px; border-color: rgba(255,80,74,.12); animation-delay: -.8s; }
+.proxy-loading-mark span { width: 9px; height: 9px; border-radius: 50%; background: #ff625a; box-shadow: 0 0 18px rgba(255,78,70,.8); }
+.proxy-loading-mark i { position: absolute; width: 5px; height: 5px; top: 4px; right: 8px; border-radius: 50%; background: #ffb08a; box-shadow: 0 0 12px rgba(255,134,96,.8); }
+@keyframes proxy-orbit { 50% { transform: scale(1.08); opacity: .48; } }
+.proxy-loading-card .eyebrow { color: #ff897c; letter-spacing: .14em; }
+.proxy-loading-card h2 { margin: 10px 0 4px; font-size: clamp(24px, 4vw, 32px); letter-spacing: -.04em; }
+.proxy-loading-target { min-height: 22px; margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.proxy-loading-progress { height: 3px; margin: 26px 0 24px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.08); }
+.proxy-loading-progress span { display: block; width: 32%; height: 100%; border-radius: inherit; background: var(--grad); box-shadow: 0 0 14px rgba(255,63,59,.55); animation: indeterminate 1.3s var(--ease) infinite; }
+.proxy-loading-steps { display: grid; gap: 10px; text-align: left; }
+.proxy-loading-step { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 13px; color: var(--muted); background: rgba(255,255,255,.025); transition: border-color .25s, background .25s, color .25s; }
+.proxy-loading-step.is-active { color: var(--text); border-color: rgba(255,86,74,.35); background: rgba(255,65,58,.07); }
+.proxy-loading-step.is-done .step-icon { color: #101011; border-color: #69d7a2; background: #69d7a2; }
+.step-icon { width: 26px; height: 26px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid var(--line-2); border-radius: 50%; font-size: 12px; font-weight: 700; }
+.proxy-loading-step b, .proxy-loading-step small { display: block; }
+.proxy-loading-step b { font-size: 13px; }
+.proxy-loading-step small { margin-top: 2px; color: var(--muted); font-size: 11.5px; }
+.proxy-loading-tip { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; padding: 13px 14px; border-radius: 12px; color: var(--muted); background: rgba(255,255,255,.04); text-align: left; }
+.proxy-loading-tip p { margin: 0; font-size: 12px; line-height: 1.55; }
+.tip-icon { width: 18px; height: 18px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; color: #ff9a83; background: rgba(255,120,100,.12); font-size: 12px; font-weight: 700; }
 
 /* ---------- Hero ---------- */
 .hero {
@@ -1174,6 +1232,11 @@ body.app { height: 100vh; overflow: hidden; }
   .loader-label { display: none; }
   .main-nav { gap: 2px; padding: 3px; }
   .main-nav-link { min-height: 34px; padding: 0 10px; font-size: 12px; }
+  :root { --tabs-h: 44px; }
+  .proxy-tabs { padding: 0 8px; }
+  .proxy-tab { max-width: 170px; }
+  .proxy-tab-label { font-size: 12px; }
+  .proxy-loading-card { padding: 25px 20px; }
   .hero { min-height: 0; padding: 64px 0 88px; }
   .hero-form { flex-direction: column; border-radius: 22px; }
   .hero-form .btn { width: 100%; }

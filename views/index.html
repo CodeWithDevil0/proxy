@@ -39,6 +39,11 @@
 
   <div class="error-bar" id="errorBar" role="alert"></div>
 
+  <nav class="proxy-tabs" id="proxyTabs" aria-label="Pages ouvertes" hidden>
+    <div class="proxy-tabs-list" id="proxyTabsList" role="tablist"></div>
+    <button class="proxy-tab-add" id="newTabBtn" type="button" aria-label="Nouvel onglet" title="Nouvel onglet">+</button>
+  </nav>
+
   <!-- Page d'accueil (masquée pendant la navigation) -->
   <main class="welcome" id="welcome">
 
@@ -298,13 +303,23 @@
     <!--SITE_FOOTER-->
   </main>
 
-  <!-- Zone de navigation -->
-  <iframe
-    id="frame"
-    title="Site ouvert via aproxy"
-    allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share"
-    allowfullscreen
-  ></iframe>
+  <section class="proxy-viewport" id="proxyViewport" aria-label="Espace de navigation" hidden>
+    <div class="proxy-frame-stack" id="proxyFrameStack"></div>
+    <div class="proxy-loading" id="proxyLoading" aria-live="polite" hidden>
+      <div class="proxy-loading-card">
+        <div class="proxy-loading-mark" aria-hidden="true"><span></span><i></i></div>
+        <span class="eyebrow">APROXY · CONNEXION</span>
+        <h2 id="proxyLoadingTitle">Préparation du tunnel</h2>
+        <p class="proxy-loading-target" id="proxyLoadingTarget"></p>
+        <div class="proxy-loading-progress" aria-hidden="true"><span id="proxyLoadingProgress"></span></div>
+        <div class="proxy-loading-steps">
+          <div class="proxy-loading-step is-active" id="proxyStepTunnel"><span class="step-icon">1</span><span><b>Tunnel aproxy</b><small>Connexion sécurisée</small></span></div>
+          <div class="proxy-loading-step" id="proxyStepSite"><span class="step-icon">2</span><span><b>Site demandé</b><small>Chargement de la page</small></span></div>
+        </div>
+        <aside class="proxy-loading-tip"><span class="tip-icon" aria-hidden="true">i</span><p id="proxyLoadingTip">Si le chargement prend trop longtemps, vérifie l’adresse ou réessaie dans un nouvel onglet.</p></aside>
+      </div>
+    </div>
+  </section>
 
   <!-- Scramjet : le coeur puis l'API du controller (scripts classiques, pas des
        modules : ils posent les globales $scramjet et $scramjetController). -->
