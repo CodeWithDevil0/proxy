@@ -172,7 +172,7 @@ directement depuis `node_modules`.
 | `wss://<host>/wisp/` | relais TCP Wisp (upgrade WebSocket) |
 | `/proxy/<url>`, `/<chemin>?__cpo=…` | chemin unblocker |
 | `/health` | `{"status":"ok"}` |
-| `/_site/slot/<taille>` | page de bannière Adsterra (`728x90`, `320x50`, `300x250`, `160x600`), chargée en iframe |
+| `/_site/slot/<taille>` | page d'annonce Adsterra (`728x90`, `320x50`, `300x250`, `160x600`, `native`), chargée en iframe sandbox |
 | `/ads.txt` | ligne AdSense si `ADSENSE_CLIENT` est défini, sinon 404 |
 
 ## Publicité Adsterra
@@ -183,7 +183,7 @@ l'éditeur `aproxy.art`) sont dans l'objet `ADSTERRA` de `server.js`.
 | Format | Où | Comment |
 |---|---|---|
 | Bannière 728x90 / 320x50 | accueil, sous le défilant | `728x90` à partir de 768 px de large, `320x50` en dessous |
-| Native | accueil, avant la FAQ | script + conteneur posés dans la page |
+| Native | accueil, avant la FAQ | iframe `/_site/slot/native`, qui envoie sa hauteur à la page |
 | Bannière 160x600 | accueil, colonne gauche de la FAQ (sous le titre, reste visible au défilement) | au-dessus de 900 px de large seulement ; pour la retirer, mettre en commentaire la ligne `data-ad-slot="skyscraper"` de `views/index.html` |
 | Bannière 300x250 | `/mail`, fenêtre de 5 s au clic sur « Créer une adresse » | `aproxyAds.interstitial()` appelée par `mail-client.js` |
 | Bannière 300x250 | accueil et barre du proxy, fenêtre de 5 s à chaque URL ou recherche envoyée (formulaires, suggestions) | `aproxyAds.interstitial()` appelée par `navigate()` de `proxy-client.js` ; le site se charge derrière pendant ce temps, et la fenêtre se ferme aussitôt si le proxy échoue |
@@ -199,6 +199,11 @@ URL va dans `ADS_DIRECT_LINK` sur Render.
 - Chaque bannière tourne dans une iframe `/_site/slot/<taille>` qui contient le
   code Adsterra d'origine : leur globale `atOptions` ne se mélange pas d'une
   bannière à l'autre.
+- **Une annonce ne peut pas remplacer la page d'aproxy.** Toutes les iframes
+  d'annonces sont en `sandbox` sans `allow-top-navigation` ni
+  `allow-same-origin` (attribut dans `ads.js`, en-tête CSP sur la route). Ne pas
+  ajouter `allow-same-origin` : l'iframe est servie par aproxy et pourrait
+  retirer son propre sandbox. Un clic ouvre un nouvel onglet.
 - **Les annonces sont chargées d'office**, sans bandeau de consentement depuis le
   15/12/2026. L'ancienne clé `localStorage` `aproxy.adsConsent` n'est plus lue :
   un ancien refus ne bloque plus rien. La section 4 de `/confidentialite` décrit

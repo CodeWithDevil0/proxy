@@ -7,7 +7,9 @@
 //   box    : 300x250
 //   skyscraper : 160x600, au-dessus de 900 px de large seulement
 //   native : bloc natif (un seul par page)
-// Bannières : iframe /_site/slot/<taille>.
+// Toutes les annonces : iframe /_site/slot/<taille|native>, en sandbox (voir
+// SANDBOX) : elles ne peuvent pas changer l'adresse de la page d'aproxy, un clic
+// ouvre un nouvel onglet.
 // API pour les autres scripts :
 //   window.aproxyAds.interstitial(promesse), appelée par mail-client.js
 //     (création de boîte) et proxy-client.js (URL ou recherche envoyée) ;
@@ -21,17 +23,42 @@
     return Array.isArray(cfg.banners) && cfg.banners.indexOf(size) !== -1;
   }
 
-  function bannerFrame(size) {
-    const parts = size.split("x");
+  // Ni allow-top-navigation (la pub remplacerait la page), ni allow-same-origin
+  // (l'iframe est servie par aproxy : elle pourrait retirer son propre sandbox).
+  const SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
+  const NATIVE_MAX_HEIGHT = 1600;
+
+  function adFrame(name) {
     const frame = document.createElement("iframe");
-    frame.src = "/_site/slot/" + size;
-    frame.width = parts[0];
-    frame.height = parts[1];
+    frame.setAttribute("sandbox", SANDBOX);
+    frame.src = "/_site/slot/" + name;
     frame.title = "Publicité";
     frame.setAttribute("scrolling", "no");
     frame.className = "apx-ad-frame";
+    return frame;
+  }
+
+  function bannerFrame(size) {
+    const parts = size.split("x");
+    const frame = adFrame(size);
+    frame.width = parts[0];
+    frame.height = parts[1];
     frame.style.width = parts[0] + "px";
     frame.style.height = parts[1] + "px";
+    return frame;
+  }
+
+  // Le bloc natif n'a pas de taille fixe : sa page envoie sa hauteur.
+  function nativeFrame() {
+    const frame = adFrame("native");
+    frame.style.width = "100%";
+    frame.style.height = "0px";
+    window.addEventListener("message", (event) => {
+      if (event.source !== frame.contentWindow) return;
+      const height = Number(event.data && event.data.apxAdHeight);
+      if (!(height >= 0)) return;
+      frame.style.height = Math.min(Math.ceil(height), NATIVE_MAX_HEIGHT) + "px";
+    });
     return frame;
   }
 
@@ -50,14 +77,8 @@
       if (!hasBanner("160x600") || !window.matchMedia("(min-width: 901px)").matches) return;
       slot.append(bannerFrame("160x600"));
     } else if (kind === "native") {
-      if (!cfg.native || document.getElementById(cfg.native.container)) return;
-      const container = document.createElement("div");
-      container.id = cfg.native.container;
-      const script = document.createElement("script");
-      script.async = true;
-      script.setAttribute("data-cfasync", "false");
-      script.src = cfg.native.src;
-      slot.append(script, container);
+      if (!cfg.native) return;
+      slot.append(nativeFrame());
     } else {
       return;
     }

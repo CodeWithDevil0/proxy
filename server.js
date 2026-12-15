@@ -114,7 +114,9 @@ function adsenseSlot() {
 // dans public/_site/ads.js.
 //   - bannières : une iframe par bannière (/_site/slot/<taille>), car le code
 //     Adsterra lit la globale atOptions ; isolées, elles ne se mélangent pas ;
-//   - native    : script + conteneur posés dans la page d'accueil ;
+//   - native    : iframe /_site/slot/native, qui envoie sa hauteur à la page ;
+//   - toutes ces iframes sont en sandbox (attribut dans ads.js, en-tête CSP sur
+//     la route) : une annonce ne peut pas remplacer la page d'aproxy ;
 //   - lien direct (Smartlink) : ouvert dans un nouvel onglet au clic sur
 //     « Créer une adresse » de /mail, et nulle part ailleurs. Le script
 //     popunder d'Adsterra n'est plus chargé : il pose un calque transparent
@@ -154,7 +156,7 @@ const ADSTERRA = {
 function adsHead(file) {
   if (!ADS_ENABLED) return "";
   const cfg = {
-    native: ADSTERRA.native,
+    native: true,
     directLink: file === "mail.html" ? ADSTERRA.directLink : "",
     banners: Object.keys(ADSTERRA.banners),
   };
@@ -164,7 +166,28 @@ function adsHead(file) {
   );
 }
 
-// Page servie dans l'iframe d'une bannière : le code Adsterra d'origine, seul.
+// Mêmes droits que SANDBOX dans ads.js : ni navigation de la page parente, ni
+// origine d'aproxy. Couvre aussi une page de bannière ouverte directement.
+const AD_SANDBOX_CSP = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox";
+
+// Page servie dans l'iframe d'une annonce : le code Adsterra d'origine, seul.
+// <base target="_blank"> : un lien sans cible s'ouvre dans un nouvel onglet ; le
+// script force les autres cibles (_top serait bloqué par le sandbox).
+const AD_LINKS_BLANK =
+  `<script>addEventListener("click", function (e) {` +
+  `var a = e.target.closest && e.target.closest("a[target]");` +
+  `if (a) a.target = "_blank";` +
+  `}, true);</script>\n`;
+
+function adSlotPage(body, css) {
+  return (
+    `<!DOCTYPE html>\n<html><head><meta charset="utf-8" /><meta name="robots" content="noindex" />` +
+    `<base target="_blank" />` +
+    `<style>html,body{margin:0;padding:0;overflow:hidden;background:transparent}${css || ""}</style></head><body>\n` +
+    `${AD_LINKS_BLANK}${body}</body></html>\n`
+  );
+}
+
 function adsterraSlotPage(banner) {
   const options = JSON.stringify({
     key: banner.key,
@@ -173,12 +196,21 @@ function adsterraSlotPage(banner) {
     width: banner.width,
     params: {},
   });
-  return (
-    `<!DOCTYPE html>\n<html><head><meta charset="utf-8" /><meta name="robots" content="noindex" />` +
-    `<style>html,body{margin:0;padding:0;overflow:hidden;background:transparent}</style></head><body>\n` +
+  return adSlotPage(
     `<script>atOptions = ${options};</script>\n` +
-    `<script data-cfasync="false" src="${ADSTERRA.bannerScript}${banner.key}"></script>\n` +
-    `</body></html>\n`
+      `<script data-cfasync="false" src="${ADSTERRA.bannerScript}${banner.key}"></script>\n`
+  );
+}
+
+function adsterraNativePage() {
+  const { src, container } = ADSTERRA.native;
+  return adSlotPage(
+    `<div id="${container}"></div>\n` +
+      `<script>new ResizeObserver(function () {` +
+      `parent.postMessage({ apxAdHeight: document.body.offsetHeight }, "*");` +
+      `}).observe(document.body);</script>\n` +
+      `<script async data-cfasync="false" src="${src}"></script>\n`,
+    "body{color:#f4f4f5;font-family:system-ui,sans-serif}"
   );
 }
 
@@ -1097,17 +1129,20 @@ app.get("/ads.txt", (req, res) => {
   res.type("text/plain").send(`google.com, ${ADSENSE_CLIENT.slice(3)}, DIRECT, f08c47fec0942fa0\n`);
 });
 
-// Bannières Adsterra : une page par taille, chargée en iframe par ads.js.
+// Annonces Adsterra : une page par taille, plus « native », en iframe (ads.js).
 app.get("/_site/slot/:size", (req, res, next) => {
-  const banner =
-    ADS_ENABLED && Object.prototype.hasOwnProperty.call(ADSTERRA.banners, req.params.size)
-      ? ADSTERRA.banners[req.params.size]
-      : null;
-  if (!banner) return next();
+  if (!ADS_ENABLED) return next();
+  const { size } = req.params;
+  let page;
+  if (size === "native") page = adsterraNativePage();
+  else if (Object.prototype.hasOwnProperty.call(ADSTERRA.banners, size)) {
+    page = adsterraSlotPage(ADSTERRA.banners[size]);
+  } else return next();
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=3600");
   res.setHeader("X-Robots-Tag", "noindex");
-  res.send(adsterraSlotPage(banner));
+  res.setHeader("Content-Security-Policy", AD_SANDBOX_CSP);
+  res.send(page);
 });
 
 // Fichiers statiques (public/*) : scripts du proxy et /_site/ (CSS, JS, logo).
