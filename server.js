@@ -8,6 +8,7 @@ const { Transform } = require("stream");
 const Unblocker = require("unblocker");
 const { registerMailRoutes } = require("./mail");
 const { registerChatRoutes } = require("./chat");
+const { httpAgent, httpsAgent } = require("./private-net");
 const { scramjetPath } = require("@mercuryworkshop/scramjet/path");
 const { controllerPath } = require("@mercuryworkshop/scramjet-controller/path");
 const { server: wisp } = require("@mercuryworkshop/wisp-js/server");
@@ -28,6 +29,8 @@ const epoxyPath = packageDistDir("@mercuryworkshop/epoxy-transport");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+// Vide = toutes les interfaces (Render). Sur le VPS : 127.0.0.1, derrière Caddy.
+const HOST = (process.env.HOST || "").trim() || undefined;
 
 // Derrière le reverse proxy de Render (TLS terminé à la frontière), le serveur Node
 // reçoit du HTTP : sans cela, unblocker génère des redirections en "http://" ce qui
@@ -1045,6 +1048,8 @@ function htmlToPathBased(data) {
 
 const unblocker = new Unblocker({
   prefix: "/proxy/",
+  httpAgent,
+  httpsAgent,
   requestMiddleware: [stripClientIdentity, rewriteOrigin, rewritePathReferer, resolveSession, applyJarCookies],
   responseMiddleware: [
     stripFramingHeaders,
@@ -1219,7 +1224,7 @@ app.use(
   )
 );
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, HOST, () => {
   console.log(`Proxy server listening on http://localhost:${PORT}`);
   console.log(`  Scramjet     : /~/sj/<id>/<id>/<url>  (Service Worker + Wisp)`);
   console.log(`  Wisp         : ws(s)://<host>/wisp/`);

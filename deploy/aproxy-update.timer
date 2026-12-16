@@ -1,0 +1,11 @@
+[Unit]
+Description=Vérifie chaque minute si aproxy a changé sur GitHub
+
+[Timer]
+OnActiveSec=1min
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

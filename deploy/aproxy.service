@@ -1,0 +1,31 @@
+[Unit]
+Description=aproxy (proxy web, mail temporaire, chat)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aproxy
+Group=aproxy
+WorkingDirectory=/opt/aproxy
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=3000
+# Lu par systemd en root : le compte aproxy n'a pas accès au fichier.
+EnvironmentFile=/etc/aproxy.env
+ExecStart=/opt/node/bin/node server.js
+Restart=always
+RestartSec=2
+LimitNOFILE=65535
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

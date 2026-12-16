@@ -1,0 +1,12 @@
+[Unit]
+Description=Mise à jour d'aproxy depuis GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/usr/local/sbin/aproxy-update
+TimeoutStartSec=10min
+# Cache les lignes « Starting / Finished » de chaque minute.
+LogLevelMax=notice

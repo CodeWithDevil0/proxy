@@ -1,0 +1,3 @@
+# Les scripts du VPS doivent garder des fins de ligne Linux.
+*.sh text eol=lf
+deploy/* text eol=lf

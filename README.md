@@ -122,6 +122,8 @@ versions alpha de Scramjet 3.0.0 / controller 0.2.0.
 ├── package.json              # dépendances + script "start"
 ├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo, pages, publicité
 ├── mail.js                   # boîtes e-mail temporaires : API, webhook Resend, PostgreSQL
+├── private-net.js            # chemin unblocker : refus des adresses IP non publiques
+├── deploy/                   # installation sur un VPS Debian (Caddy + systemd)
 ├── chat.js                   # chat IA : relais vers l'API NVIDIA, limites d'usage
 ├── .env.example              # variables de la partie mail (sans valeurs secrètes)
 ├── views/                    # pages rendues par le serveur (marqueurs <!--...--> remplacés)
@@ -546,6 +548,41 @@ supplémentaire.
 
 5. Ajoutez les variables de [Variables d'environnement](#variables-denvironnement),
    puis redéployez.
+
+## Déploiement sur un VPS Debian
+
+`deploy/install.sh` installe Node.js 24, Caddy (certificat HTTPS automatique), le
+service systemd `aproxy` et le pare-feu, sur Debian 12 ou 13. Le relancer met à
+jour le code et les domaines sans toucher aux secrets.
+
+```bash
+bash deploy/install.sh test.aproxy.art             # essai sur un sous-domaine
+bash deploy/install.sh aproxy.art www.aproxy.art   # production, www redirige
+```
+
+- Secrets : `/etc/aproxy.env` sur le VPS (lisible par root seulement), créé depuis
+  `deploy/aproxy.env.example`. Après une modification : `systemctl restart aproxy`.
+- Logs : `journalctl -u aproxy -f` pour le site, `journalctl -u caddy -f` pour HTTPS.
+- `server.js` n'écoute que sur `127.0.0.1` (variable `HOST`) ; Caddy est le seul
+  point d'entrée public et retire l'en-tête `CF-Connecting-IP` des visiteurs.
+- Les ports sortants 25, 465 et 587 sont bloqués : `/wisp/` est public et pourrait
+  sinon servir à envoyer du spam depuis l'adresse IP du VPS.
+- `private-net.js` empêche `/proxy/<url>` et `?__cpo=` d'atteindre le réseau interne
+  du VPS. `wisp-js` fait de même pour `/wisp/`.
+
+### Mise à jour automatique depuis GitHub
+
+`deploy/enable-auto-update.sh` (à lancer une fois sur le VPS, avec `sudo`) installe un
+timer systemd. Chaque minute, le VPS regarde la branche `main` ; si elle a changé, il
+installe la nouvelle version. Si le dépôt devient privé, relancer le script avec
+`git@github.com:CodeWithDevil0/proxy.git` : il affiche une clé à ajouter sur GitHub.
+
+- Un commit invalide est refusé (fichier manquant, erreur de syntaxe, `npm ci` en
+  échec, site qui ne démarre pas) et la version précédente reste en ligne.
+- Seul le code du site suit GitHub. Après un changement dans `deploy/`, relancer
+  `install.sh` ou `enable-auto-update.sh` à la main.
+- Suivi : `journalctl -u aproxy-update -n 20`.
+- Pause : `systemctl disable --now aproxy-update.timer`.
 
 ### Frontend hébergé ailleurs
 
