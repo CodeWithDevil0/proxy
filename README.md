@@ -53,6 +53,30 @@ modifié directement sur GitHub.
 Avant de pousser un gros changement, l'essayer sur le PC : voir
 [Test en local](#test-en-local).
 
+### Depuis le site GitHub, sans terminal
+
+1. Ouvrir le [dépôt](https://github.com/CodeWithDevil0/proxy), branche `main`.
+2. Ouvrir le dossier du fichier : `views/` pour une page, `public/` pour un script du
+   navigateur, `public/_site/` pour une image ou le CSS.
+3. **Add file → Upload files**, déposer le fichier sous **le même nom** que l'ancien,
+   puis **Commit changes** sur `main`. Pour une petite correction, ouvrir le fichier
+   et cliquer sur le crayon.
+
+Le site se met à jour comme après un push. Un fichier déposé à la racine ne remplace
+pas celui de `views/`. Faire ensuite `git pull` sur le PC, sinon le prochain
+`git push` sera refusé.
+
+### Ajouter une nouvelle page
+
+Créer le fichier dans `views/` ne suffit pas. Dans `server.js`, ajouter aussi son
+adresse à :
+
+- `PAGES` : l'adresse et le nom du fichier, par exemple `"/contact": "contact.html"` ;
+- `SITEMAP_PATHS` : pour que Google la trouve (facultatif).
+
+Le plus simple est de partir d'une copie de `views/a-propos.html`, puis de changer le
+titre, la description et les adresses `/a-propos` dans son `<head>`.
+
 ### Ce qui se passe après un push
 
 1. Chaque minute, le VPS compare `main` avec la version en ligne.
