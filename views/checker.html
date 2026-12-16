@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0a0b" />
+  <title>Quelle est mon adresse IP ? — Checker aproxy</title>
+  <meta name="description" content="Vérifiez votre adresse IP publique, votre fournisseur Internet et sa localisation approximative avec le Checker gratuit d'aproxy." />
+  <link rel="canonical" href="https://aproxy.art/checker" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="fr_FR" />
+  <meta property="og:site_name" content="aproxy" />
+  <meta property="og:url" content="https://aproxy.art/checker" />
+  <meta property="og:title" content="Quelle est mon adresse IP ? — Checker aproxy" />
+  <meta property="og:description" content="Vérifiez votre adresse IP publique, votre fournisseur Internet et sa localisation approximative avec le Checker gratuit d'aproxy." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Quelle est mon adresse IP ? — Checker aproxy" />
+  <meta name="twitter:description" content="Découvrez l'adresse IP publique détectée et les informations associées à votre connexion." />
+  <link rel="icon" type="image/png" sizes="32x32" href="/_site/favicon-32x32.png?v=<!--ASSET_V-->" />
+  <link rel="stylesheet" href="/_site/site.css?v=<!--ASSET_V-->" />
+  <script>document.documentElement.classList.add("js");</script>
+  <script src="/_site/motion.js?v=<!--ASSET_V-->" defer></script>
+  <!--ADSENSE_HEAD-->
+  <!--ADS_HEAD-->
+</head>
+<body class="page">
+  <!--SITE_HEADER-->
+  <main class="container checker-page">
+    <section class="page-hero">
+      <span class="eyebrow">Aproxy · Outil réseau</span>
+      <h1>Quelle est mon <span class="accent">adresse IP&nbsp;?</span></h1>
+      <p class="checker-lead">Vérifie l'adresse publique visible sur Internet, ainsi que le fournisseur et la zone géographique estimée pour ta connexion.</p>
+    </section>
+
+    <section class="checker-panel" aria-labelledby="checker-title">
+      <div class="checker-panel-top">
+        <div>
+          <span class="eyebrow">Ton diagnostic</span>
+          <h2 id="checker-title">Infos de connexion</h2>
+        </div>
+        <span class="checker-status" id="checkerStatus" aria-live="polite">En attente</span>
+      </div>
+
+      <p class="checker-privacy">
+        Quand tu cliques, ton navigateur demande ces informations à
+        <a href="https://ipwhois.io/" target="_blank" rel="noopener noreferrer">ipwhois.io</a>.
+        Ce service reçoit ton IP pour estimer le fournisseur et la région. La ville indiquée peut être approximative.
+      </p>
+      <button class="btn checker-action" id="checkerStart" type="button">Afficher mes informations IP</button>
+      <p class="checker-error" id="checkerError" role="alert" hidden></p>
+
+      <div class="checker-result" id="checkerResult" hidden>
+        <div class="checker-ip-block">
+          <div>
+            <span class="checker-label">Adresse IP publique</span>
+            <p class="checker-ip" id="checkerIp">—</p>
+          </div>
+          <button class="btn checker-copy" id="checkerCopy" type="button" disabled>Copier l'IP</button>
+        </div>
+        <dl class="checker-grid">
+          <div class="checker-info"><dt>Localisation estimée</dt><dd id="checkerLocation">—</dd></div>
+          <div class="checker-info"><dt>Fournisseur Internet</dt><dd id="checkerIsp">—</dd></div>
+          <div class="checker-info"><dt>Organisation réseau</dt><dd id="checkerOrg">—</dd></div>
+          <div class="checker-info"><dt>Numéro de réseau (ASN)</dt><dd id="checkerAsn">—</dd></div>
+          <div class="checker-info"><dt>Type d'adresse</dt><dd id="checkerType">—</dd></div>
+          <div class="checker-info"><dt>Fuseau horaire</dt><dd id="checkerTimezone">—</dd></div>
+        </dl>
+        <p class="checker-updated" id="checkerUpdated"></p>
+      </div>
+    </section>
+
+    <section class="checker-note">
+      <h2>À quoi sert ce Checker&nbsp;?</h2>
+      <p>Une adresse IP permet aux services Internet d'acheminer les données vers ta connexion. La localisation d'une IP identifie généralement une zone ou le réseau du fournisseur&nbsp;; elle ne permet pas de trouver précisément une adresse ou une personne.</p>
+      <p>Quand tu utilises le proxy aproxy, les sites ouverts dans le proxy voient l'adresse IP de nos serveurs. Ce Checker, lui, interroge le fournisseur externe indiqué ci-dessus pour afficher l'adresse de ta connexion actuelle.</p>
+    </section>
+  </main>
+  <!--SITE_FOOTER-->
+  <script src="/checker-client.js?v=<!--ASSET_V-->" defer></script>
+</body>
+</html>

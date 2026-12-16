@@ -90,6 +90,10 @@ function readEnvMatching(name, re) {
 
 const ADSENSE_CLIENT = readEnvMatching("ADSENSE_CLIENT", /^ca-pub-\d{10,20}$/);
 const ADSENSE_SLOT = ADSENSE_CLIENT ? readEnvMatching("ADSENSE_SLOT", /^\d{5,20}$/) : "";
+// Domaine canonique utilisé par les moteurs de recherche. On évite de le
+// déduire de l'en-tête Host, qui peut varier selon le domaine ou le proxy.
+const CANONICAL_ORIGIN =
+  readEnvMatching("PUBLIC_SITE_URL", /^https:\/\/[a-z0-9.-]+$/i) || "https://aproxy.art";
 
 function adsenseHead() {
   if (!ADSENSE_CLIENT) return "";
@@ -302,13 +306,14 @@ const PAGES = {
   "/index.html": "index.html",
   "/mail": "mail.html",
   "/chat": "chat.html",
+  "/checker": "checker.html",
   "/guide": "guide.html",
   "/a-propos": "a-propos.html",
   "/conditions": "conditions.html",
   "/confidentialite": "confidentialite.html",
   "/mentions-legales": "mentions-legales.html",
 };
-const SITEMAP_PATHS = ["/", "/chat", "/guide", "/a-propos", "/conditions", "/confidentialite", "/mentions-legales"];
+const SITEMAP_PATHS = ["/", "/chat", "/checker", "/guide", "/a-propos", "/conditions", "/confidentialite", "/mentions-legales"];
 
 function readView(rel) {
   return fs.promises.readFile(path.join(VIEWS_DIR, rel), "utf8");
@@ -362,6 +367,7 @@ function computeAssetVersion() {
     "proxy-client.js",
     "mail-client.js",
     "chat-client.js",
+    "checker-client.js",
   ]) {
     try {
       h.update(fs.readFileSync(path.join(__dirname, "public", f)));
@@ -539,14 +545,6 @@ function startKeepAlive() {
   };
   setInterval(ping, minutes * 60 * 1000).unref();
   return `${target} toutes les ${minutes} min`;
-}
-
-// URL publique du site pour robots.txt et sitemap.xml ("trust proxy" donne https
-// derrière Render). Un en-tête Host inattendu donne une base vide.
-function publicBase(req) {
-  const host = req.get("host") || "";
-  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) return "";
-  return `${req.protocol}://${host}`;
 }
 
 function isReservedPath(pathname) {
@@ -1159,25 +1157,32 @@ app.use(unblocker);
 // "/?__cpo=..." reste une page proxifiée.
 app.get(Object.keys(PAGES), sendView);
 
-// Robots : les chemins du proxy affichent des sites tiers, hors index.
+// Robots : le proxy sert des pages tierces, qui ne doivent jamais être
+// associées au contenu d'aproxy dans les résultats de recherche. /mail reste
+// explorable afin que Google puisse lire sa balise noindex.
 app.get("/robots.txt", (req, res) => {
-  const base = publicBase(req);
   const lines = [
     "User-agent: *",
+    "Allow: /",
     "Disallow: /proxy/",
     "Disallow: /~/sj/",
-    "Disallow: /wisp/",
-    "Disallow: /*__cpo=",
-    "Disallow: /*__cpa=",
+    "Disallow: /wisp",
+    "Disallow: /api/",
+    "Disallow: /_site/slot/",
+    "Disallow: /*?__cpo=",
+    "Disallow: /*&__cpo=",
+    "Disallow: /*?__cpa=",
+    "Disallow: /*&__cpa=",
+    "",
+    `Sitemap: ${CANONICAL_ORIGIN}/sitemap.xml`,
   ];
-  if (base) lines.push("", `Sitemap: ${base}/sitemap.xml`);
   res.type("text/plain").send(lines.join("\n") + "\n");
 });
 
 app.get("/sitemap.xml", (req, res) => {
-  const base = publicBase(req);
-  if (!base) return res.status(400).type("text/plain").send("Bad host");
-  const urls = SITEMAP_PATHS.map((p) => `  <url><loc>${base}${p}</loc></url>`).join("\n");
+  const urls = SITEMAP_PATHS
+    .map((p) => `  <url><loc>${CANONICAL_ORIGIN}${p}</loc></url>`)
+    .join("\n");
   res
     .type("application/xml")
     .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);

@@ -161,6 +161,7 @@ directement depuis `node_modules`.
 |---|---|
 | `/` | interface + page d'accueil |
 | `/mail` | boîte e-mail temporaire (`noindex`) |
+| `/checker` | Checker d'IP publique et informations réseau estimées |
 | `/guide`, `/a-propos`, `/conditions`, `/confidentialite`, `/mentions-legales` | pages de contenu |
 | `POST /api/mailboxes` | crée une boîte ; rend l'adresse et un jeton (1 création / 15 s par IP) |
 | `GET /api/mailboxes` | messages de la boîte (`Authorization: Bearer <jeton>`) |
@@ -171,7 +172,7 @@ directement depuis `node_modules`.
 | `/api/health` | `{"status":"ok","tempMail":"ready"}` ou `"setup-required"` |
 | `/_site/*` | CSS, animations, globe, logos PNG et favicon (cache 1 an avec `?v=`) |
 | `/favicon.ico` | favicon 32x32 (PNG) |
-| `/robots.txt`, `/sitemap.xml` | robots exclut `/proxy/`, `/~/sj/`, `/wisp/` et les URL `__cpo`/`__cpa` |
+| `/robots.txt`, `/sitemap.xml` | consignes d'exploration, sitemap des pages publiques et URLs canoniques sur `https://aproxy.art` |
 | `/~/sj/<controllerId>/<frameId>/<url>` | pages proxifiées (servies par le Service Worker) |
 | `/sw.js` | Service Worker, `Cache-Control: no-store` |
 | `/controller/aproxy.inject.js` | `page-shim.js` + `controller.inject.js`, injecté dans chaque page proxifiée (`no-cache`) |
@@ -461,6 +462,7 @@ Toutes se règlent sur Render dans **Environment**. Ne jamais les committer :
 | `ADS` | non | `off` coupe la publicité Adsterra | Publicité Adsterra |
 | `ADS_DIRECT_LINK` | non | URL https du Smartlink Adsterra, ouvert au clic sur « Créer une adresse » | Publicité Adsterra |
 | `ADSENSE_CLIENT`, `ADSENSE_SLOT` | non | AdSense, désactivé par défaut | Google AdSense |
+| `PUBLIC_SITE_URL` | `https://aproxy.art` | origine HTTPS utilisée pour les URLs canoniques, `robots.txt` et `sitemap.xml` |
 | `SITE_OWNER`, `SITE_CONTACT`, `SITE_SOURCE_URL` | non | pages légales | Informations légales |
 | `KEEPALIVE`, `KEEPALIVE_URL`, `KEEPALIVE_INTERVAL_MIN` | non | anti-veille | Anti-veille |
 | `PORT`, `RENDER_EXTERNAL_URL` | fournies par Render | écoute et anti-veille | — |

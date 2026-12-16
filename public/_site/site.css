@@ -226,6 +226,46 @@ a { color: inherit; }
 .chat-form { display: flex; align-items: flex-end; gap: 10px; margin-top: 14px; }
 .chat-form textarea { flex: 1; min-width: 0; min-height: 46px; max-height: 200px; padding: 10px 14px; line-height: 1.5; resize: none; }
 .chat-note { margin-top: 12px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+
+/* ---------- Checker IP ---------- */
+.checker-page { max-width: 900px; padding-bottom: 90px; }
+.checker-page .page-hero { padding: 64px 0 34px; }
+.checker-page .page-hero h1 { font-size: clamp(36px, 6vw, 64px); }
+.checker-page .page-hero .checker-lead { max-width: 650px; font-size: 16px; }
+.checker-panel {
+  padding: clamp(22px, 5vw, 42px);
+  border: 1px solid var(--line-2);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.015));
+  box-shadow: 0 24px 80px rgba(0,0,0,.24);
+}
+.checker-panel-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.checker-panel-top h2 { margin-top: 4px; font-size: clamp(22px, 4vw, 30px); letter-spacing: -.035em; }
+.checker-status { padding: 6px 11px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--muted); font-size: 12px; }
+.checker-privacy { max-width: 680px; margin: 20px 0; color: var(--muted); font-size: 13px; }
+.checker-privacy a { color: var(--text); text-underline-offset: 3px; }
+.checker-action { min-height: 46px; }
+.checker-action:disabled { opacity: .65; cursor: wait; }
+.checker-error { margin-top: 15px; color: #ff9aa1; font-size: 14px; }
+.checker-result { margin-top: 28px; }
+.checker-ip-block { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: rgba(0,0,0,.2); }
+.checker-label, .checker-info dt { color: var(--muted); font-size: 12px; letter-spacing: .04em; }
+.checker-ip { margin-top: 2px; font-size: clamp(25px, 5vw, 38px); line-height: 1.25; font-weight: 750; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.checker-copy { height: 38px; padding-inline: 14px; font-size: 12px; }
+.checker-copy:disabled { opacity: .5; cursor: default; }
+.checker-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.checker-info { min-width: 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(0,0,0,.12); }
+.checker-info dd { margin-top: 4px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.checker-updated { margin-top: 12px; color: var(--muted); font-size: 12px; }
+.checker-note { margin: 44px auto 0; max-width: 700px; }
+.checker-note h2 { margin-bottom: 10px; font-size: 23px; letter-spacing: -.03em; }
+.checker-note p { margin-top: 9px; color: var(--muted); font-size: 14px; }
+
+@media (max-width: 560px) {
+  .checker-panel-top { align-items: flex-start; }
+  .checker-grid { grid-template-columns: 1fr; }
+  .checker-ip-block { align-items: flex-start; flex-direction: column; }
+}
 .chat-note a { color: var(--text); }
 
 @media (max-width: 640px) {
