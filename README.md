@@ -1,7 +1,12 @@
 # aproxy (AnonProxy)
 
-Site [aproxy.art](https://aproxy.art) : un serveur Node.js/Express déployé sur
-**Render.com** depuis le dépôt GitHub `CodeWithDevil0/proxy`, branche `main`.
+Site [aproxy.art](https://aproxy.art) : un serveur Node.js/Express hébergé sur un
+**VPS Debian chez Qualcore Cloud**, mis à jour automatiquement depuis le dépôt GitHub
+`CodeWithDevil0/proxy`, branche `main`.
+
+**Pour mettre le site à jour** : [commit et push](#mettre-le-site-à-jour), c'est tout.
+Pour le reste : [migration depuis Render](#migration-de-render-vers-le-vps-16122026),
+[administration du VPS](#administrer-le-vps), [pannes](#en-cas-de-panne).
 
 Il regroupe quatre services :
 
@@ -22,12 +27,237 @@ Accès réservés au compte du propriétaire (connexion requise).
 | Service | Rôle | Lien |
 |---|---|---|
 | GitHub | dépôt déployé (`main`) | [CodeWithDevil0/proxy](https://github.com/CodeWithDevil0/proxy) |
-| Render | déploiements, logs, variables d'environnement | [srv-dcdvamg473hc73a1qkk0](https://dashboard.render.com/web/srv-dcdvamg473hc73a1qkk0/deploys) |
-| Hostinger | DNS de `aproxy.art` (MX, enregistrements Resend) | [DNS aproxy.art](https://hpanel.hostinger.com/domain/aproxy.art/dns?tab=dns_records) |
+| Qualcore Cloud | VPS : état, pare-feu, facturation | [Espace client](https://espace.qualcore.fr) |
+| Hostinger | DNS de `aproxy.art` (A vers le VPS, MX, enregistrements Resend) | [DNS aproxy.art](https://hpanel.hostinger.com/domain/aproxy.art/dns?tab=dns_records) |
 | Resend | domaine de réception, webhook, clés API | [Domains](https://resend.com/domains) |
 | Neon | base PostgreSQL `pmail`, branche `production` | [br-calm-shape-bjmxli7r](https://console.neon.tech/app/projects/flat-cell-56282949/branches/br-calm-shape-bjmxli7r?database=neondb) |
 | Adsterra | statistiques et zones publicitaires | [Stats](https://beta.publishers.adsterra.com/stats) |
 | Google AdSense | site `aproxy.art` | [AdSense](https://adsense.google.com/adsense/u/0/pub-5813643906985183/sites/detail/url=aproxy.art) |
+
+## Mettre le site à jour
+
+Le site suit la branche `main` sur GitHub. Un push suffit, il n'y a rien à faire
+sur le VPS. Dans PowerShell :
+
+```powershell
+cd C:\Users\tomy3\Desktop\proxy-main
+git pull
+git add -A
+git commit -m "ce que j'ai changé"
+git push
+```
+
+Le site change 1 à 2 minutes après. `git pull` récupère d'abord ce qui aurait été
+modifié directement sur GitHub.
+
+Avant de pousser un gros changement, l'essayer sur le PC : voir
+[Test en local](#test-en-local).
+
+### Ce qui se passe après un push
+
+1. Chaque minute, le VPS compare `main` avec la version en ligne.
+2. Si elle a changé, il prépare la nouvelle version à côté : fichiers obligatoires
+   (`server.js`, `private-net.js`, `package.json`, `package-lock.json`), syntaxe
+   des `.js`, puis `npm ci`.
+3. Il remplace l'ancienne version et redémarre le site : quelques secondes de
+   coupure.
+4. Si `/health` ne répond pas dans les 20 secondes environ, il remet l'ancienne
+   version.
+
+Un commit refusé n'est pas réessayé : corriger, puis pousser un nouveau commit. Un
+bug qui n'empêche pas le démarrage (page mal affichée, bouton cassé) n'est pas
+détecté.
+
+### Vérifier qu'une mise à jour est passée
+
+```powershell
+ssh -t debian@aproxy.art "sudo journalctl -u aproxy-update -n 20 --no-pager"
+```
+
+| Ligne affichée | Sens |
+|---|---|
+| `Version 1234abc en ligne.` | mise à jour réussie |
+| `commit 1234abc refusé : …` | la raison suit ; le site garde l'ancienne version |
+| `GitHub injoignable ou clé refusée.` | réseau, dépôt renommé ou dépôt devenu privé |
+
+`git log --oneline -1` donne sur le PC le numéro du dernier commit, à comparer.
+
+### Revenir en arrière
+
+Annule le dernier commit par un nouveau commit ; le VPS l'installe comme une mise à
+jour normale :
+
+```powershell
+git revert --no-edit HEAD
+git push
+```
+
+### Ce qu'un push ne met pas à jour
+
+| Changement | À faire |
+|---|---|
+| Secret ou variable d'environnement | [Changer un secret](#changer-un-secret) |
+| Fichier du dossier `deploy/` | [Relancer l'installation](#relancer-linstallation) |
+| Version de Node.js, domaine, pare-feu | [Relancer l'installation](#relancer-linstallation) |
+| Dépendance npm | `npm install <paquet>` sur le PC, puis pousser `package.json` **et** `package-lock.json` |
+
+## Migration de Render vers le VPS (16/12/2026)
+
+**Pourquoi.** L'offre gratuite de Render limite la bande passante et s'endort sans
+visite. Un proxy consomme beaucoup de trafic.
+
+**Pistes écartées.**
+
+- Cloudflare Workers et Pages : leurs conditions interdisent les services de proxy
+  ou de VPN, les sockets TCP d'un Worker ne peuvent pas joindre les adresses de
+  Cloudflare, et le temps de calcul gratuit est trop court.
+- Oracle Cloud : offre d'essai, refusée.
+
+**Choix.** Qualcore Cloud, VPS S : 2 vCPU, 4 Go de RAM, 40 Go de disque, Debian 13,
+2,99 € par mois sans engagement, serveur en France.
+
+| | Avant (Render) | Maintenant (VPS) |
+|---|---|---|
+| HTTPS | géré par Render | Caddy, certificat Let's Encrypt renouvelé seul |
+| Démarrage et redémarrage | Render | systemd, service `aproxy` |
+| Déploiement | push sur `main` | push sur `main`, vérifié chaque minute par le VPS |
+| Secrets | onglet Environment | `/etc/aproxy.env` sur le VPS |
+| Logs | tableau de bord | `journalctl` en SSH |
+| Anti-veille | nécessaire | inutile, le site tourne en continu |
+| Base, e-mails, chat | Neon, Resend, NVIDIA | inchangés |
+
+**Étapes faites.**
+
+1. Commande du VPS, ouverture des ports 22, 80 et 443 dans l'onglet Pare-feu de
+   Qualcore.
+2. Installation avec `deploy/install.sh` sur `test.aproxy.art`.
+3. Copie des secrets de Render dans `/etc/aproxy.env`.
+4. Vérification du site de test, puis bascule des DNS chez Hostinger.
+5. Installation relancée pour `aproxy.art` et `www.aproxy.art`.
+6. Mise à jour automatique activée avec `deploy/enable-auto-update.sh`.
+
+**DNS chez Hostinger.** Seuls les deux enregistrements `A` ont changé. Les MX et les
+enregistrements Resend font marcher `/mail` : ne pas les supprimer.
+
+| Type | Nom | Valeur |
+|---|---|---|
+| A | `@` | `82.26.80.144` |
+| A | `www` | `82.26.80.144` |
+
+**Ajouts dans le code.** `private-net.js` bloque l'accès au réseau interne du VPS
+par le proxy, et la variable `HOST` limite Node à `127.0.0.1`.
+
+**Limites de l'offre.** Le trafic est illimité avec un usage équitable : au-delà
+d'environ 50 Mbit/s de moyenne sur 24 heures (500 Go par jour), Qualcore prévient,
+puis peut limiter à 25 Mbit/s. Le propriétaire du VPS répond de ce que font les
+visiteurs du proxy.
+
+## Administrer le VPS
+
+Les commandes `ssh` se lancent depuis le PC ; les autres, une fois connecté :
+
+```powershell
+ssh debian@aproxy.art
+```
+
+| Emplacement | Contenu |
+|---|---|
+| `/opt/aproxy` | code en ligne, remplacé à chaque mise à jour : ne rien y modifier |
+| `/etc/aproxy.env` | secrets et variables, lisible par root seulement |
+| `/opt/node` | Node.js 24 |
+| `/etc/caddy/Caddyfile` | domaines et HTTPS, écrit par `install.sh` |
+| `/etc/aproxy-update/config` | dépôt et branche suivis |
+| `/usr/local/sbin/aproxy-update` | script de mise à jour |
+| `/var/lib/aproxy-update` | numéro du commit en ligne, dernier commit refusé |
+
+| Besoin | Commande |
+|---|---|
+| État du site | `systemctl status aproxy` |
+| Logs du site en direct | `sudo journalctl -u aproxy -f` |
+| Logs HTTPS | `sudo journalctl -u caddy -n 50 --no-pager` |
+| Redémarrer le site | `sudo systemctl restart aproxy` |
+| Mettre à jour sans attendre | `sudo aproxy-update` |
+| Suspendre les mises à jour | `sudo systemctl disable --now aproxy-update.timer` |
+| Reprendre les mises à jour | `sudo systemctl enable --now aproxy-update.timer` |
+| Place sur le disque, mémoire | `df -h /` et `free -h` |
+
+### Changer un secret
+
+```bash
+sudo nano /etc/aproxy.env
+sudo systemctl restart aproxy
+```
+
+Dans nano : `Ctrl+O` puis Entrée pour enregistrer, `Ctrl+X` pour quitter. Une
+variable par ligne, sans espace autour du `=`. Ne jamais mettre un secret dans un
+fichier du projet : le dépôt GitHub est public.
+
+### Relancer l'installation
+
+Nécessaire après un changement dans `deploy/`, ou pour mettre à jour Node.js 24. Les
+secrets sont conservés.
+
+```bash
+rm -rf ~/proxy-main
+curl -fsSL https://github.com/CodeWithDevil0/proxy/archive/refs/heads/main.tar.gz | tar -xz -C ~
+sudo bash ~/proxy-main/deploy/install.sh aproxy.art www.aproxy.art
+sudo bash ~/proxy-main/deploy/enable-auto-update.sh
+```
+
+Le premier domaine sert le site, les suivants redirigent vers lui.
+
+### Repartir sur un VPS neuf
+
+1. Prendre un VPS Debian 12 ou 13 et ouvrir les ports 22, 80 et 443 chez l'hébergeur.
+2. Faire pointer les enregistrements `A` de `@` et `www` vers sa nouvelle adresse IP.
+   Caddy en a besoin pour obtenir le certificat.
+3. Lancer les commandes de [Relancer l'installation](#relancer-linstallation).
+4. Remplir les [secrets](#changer-un-secret). Les valeurs se retrouvent dans Neon,
+   Resend et NVIDIA : garder une copie de `/etc/aproxy.env` dans un gestionnaire de
+   mots de passe.
+5. Vérifier que `https://aproxy.art/api/health` répond `"tempMail":"ready"`.
+6. Mettre à jour l'hébergeur dans `views/mentions-legales.html` et
+   `views/confidentialite.html`.
+
+### Protections en place
+
+- `server.js` n'écoute que sur `127.0.0.1` ; Caddy est le seul point d'entrée public
+  et retire l'en-tête `CF-Connecting-IP` envoyé par les visiteurs.
+- Pare-feu `ufw` : seuls SSH, 80 et 443 sont ouverts.
+- Ports sortants 25, 465 et 587 bloqués : `/wisp/` est public et pourrait sinon
+  servir à envoyer du spam depuis l'adresse IP du VPS.
+- `private-net.js` empêche `/proxy/<url>` et `?__cpo=` d'atteindre le réseau interne
+  du VPS. `wisp-js` fait de même pour `/wisp/`.
+- Un push ne peut modifier ni le pare-feu, ni Caddy, ni le service systemd.
+
+### Si le dépôt redevient privé
+
+Le VPS ne peut plus le lire sans clé. Le relancer avec l'adresse SSH :
+
+```bash
+sudo bash ~/proxy-main/deploy/enable-auto-update.sh git@github.com:CodeWithDevil0/proxy.git
+```
+
+Le script affiche une clé à ajouter sur GitHub (**Settings → Deploy keys**, sans
+accès en écriture). Relancer ensuite la même commande.
+
+### En cas de panne
+
+| Symptôme | À vérifier |
+|---|---|
+| Site inaccessible | `systemctl status aproxy caddy`, puis les logs ; état du VPS chez Qualcore |
+| Erreur `502` | le site est arrêté : `sudo journalctl -u aproxy -n 50 --no-pager` |
+| Erreur de certificat | enregistrements `A` chez Hostinger, ports 80 et 443 ouverts, logs de Caddy |
+| `/mail` indique « pas encore configuré » | variables de la partie mail dans `/etc/aproxy.env` |
+| `/chat` désactivé | `NVIDIA_API_KEY` dans `/etc/aproxy.env` |
+| Push sans effet | [Vérifier qu'une mise à jour est passée](#vérifier-quune-mise-à-jour-est-passée) |
+| `git push` refusé | `git pull`, puis recommencer |
+
+## Pourquoi le frontend ne peut pas être hébergé ailleurs
+
+Un Service Worker ne peut contrôler que des URL de **sa propre origine** :
+l'interface, `/sw.js`, les bundles et le préfixe `/~/sj/` doivent être servis par le
+même hôte.
 
 Deux chemins de proxy cohabitent dans le même service.
 
@@ -84,7 +314,7 @@ Ce chemin ne suit pas les URL dynamiques : il ne tient pas YouTube ni Twitch.
 
 Un hôte est reconnu s'il a au moins deux libellés et une extension en lettres
 (2 à 63) ou punycode (`xn--…`). DuckDuckGo plutôt que Google, car Google répond
-par un captcha aux IP de datacenter comme celle de Render.
+par un captcha aux IP de datacenter comme celle du VPS.
 
 ## Correctif YouTube : View Transitions désactivées
 
@@ -123,9 +353,13 @@ versions alpha de Scramjet 3.0.0 / controller 0.2.0.
 ├── server.js                 # Express : assets Scramjet, relais Wisp, unblocker, __cpo, pages, publicité
 ├── mail.js                   # boîtes e-mail temporaires : API, webhook Resend, PostgreSQL
 ├── private-net.js            # chemin unblocker : refus des adresses IP non publiques
-├── deploy/                   # installation sur un VPS Debian (Caddy + systemd)
+├── deploy/                   # VPS Debian, hors mise à jour automatique
+│   ├── install.sh            # installe Node.js, Caddy, le service et le pare-feu
+│   ├── enable-auto-update.sh # active le suivi de la branche main
+│   ├── aproxy-update.*       # script, service et timer de mise à jour
+│   ├── aproxy.service        # service systemd du site
+│   └── aproxy.env.example    # modèle de /etc/aproxy.env, sans valeurs secrètes
 ├── chat.js                   # chat IA : relais vers l'API NVIDIA, limites d'usage
-├── .env.example              # variables de la partie mail (sans valeurs secrètes)
 ├── views/                    # pages rendues par le serveur (marqueurs <!--...--> remplacés)
 │   ├── index.html            # interface du proxy + page d'accueil (hero, FAQ…)
 │   ├── mail.html             # /mail
@@ -203,7 +437,7 @@ l'éditeur `aproxy.art`) sont dans l'objet `ADSTERRA` de `server.js`.
 Le script popunder d'Adsterra n'est plus chargé : il pose un calque
 transparent sur toute la page et s'ouvrait au premier clic, n'importe où. Le
 Smartlink se crée dans Adsterra (**Websites → Direct Link / Smartlink**) ; son
-URL va dans `ADS_DIRECT_LINK` sur Render.
+URL va dans `ADS_DIRECT_LINK`.
 
 - `server.js` remplace `<!--ADS_HEAD-->` (toutes les pages) par la config
   `window.APROXY_ADS` et `public/_site/ads.js`.
@@ -231,8 +465,8 @@ URL va dans `ADS_DIRECT_LINK` sur Render.
 
 ## Google AdSense
 
-Désactivé par défaut. Il s'active par variables d'environnement (sur Render :
-**Environment → Add Environment Variable**) :
+Désactivé par défaut. Il s'active par variables d'environnement ([Changer un
+secret](#changer-un-secret)) :
 
 | Variable | Exemple | Rôle |
 |---|---|---|
@@ -278,7 +512,7 @@ d'expiration. Le stockage est plafonné à 200 boîtes actives, 25 messages par
 boîte et 40 000 caractères par message. Les pièces jointes ne sont pas stockées.
 
 La réception utilise Resend Inbound et un webhook `email.received`. Ajoute ces
-variables d'environnement dans Render (et en local si besoin) :
+variables dans `/etc/aproxy.env` sur le VPS (et en local si besoin) :
 
 | Variable | Rôle |
 |---|---|
@@ -341,8 +575,8 @@ dans Resend (**Webhooks** → l'endpoint) et lire la réponse :
 
 | Réponse | Cause | Correction |
 |---|---|---|
-| `401 Signature de webhook invalide.` | `RESEND_WEBHOOK_SECRET` ne correspond pas au secret de cet endpoint | recopier le `whsec_…` exact, sans guillemets, puis redéployer |
-| `500 Traitement du message impossible.` | lecture du mail chez Resend ou écriture en base | lire la ligne `Temp mail webhook failed: …` dans les logs Render |
+| `401 Signature de webhook invalide.` | `RESEND_WEBHOOK_SECRET` ne correspond pas au secret de cet endpoint | recopier le `whsec_…` exact, sans guillemets, puis redémarrer le site |
+| `500 Traitement du message impossible.` | lecture du mail chez Resend ou écriture en base | lire la ligne `Temp mail webhook failed: …` dans `sudo journalctl -u aproxy` |
 | `200 {"ok":true}` sans message affiché | adresse inconnue ou boîte expirée | vérifier que l'adresse est celle d'une boîte active |
 | aucune livraison | webhook non abonné à `email.received`, ou mauvaise URL | corriger l'endpoint |
 
@@ -374,7 +608,10 @@ clé n'est jamais envoyée au navigateur, ni écrite dans les logs ou le dépôt
 - La conversation reste dans l'onglet (`sessionStorage`) ; le serveur ne
   l'enregistre pas.
 
-## Anti-veille (Render gratuit)
+## Anti-veille (inutile sur le VPS)
+
+Sur le VPS, rien n'est lancé : `RENDER_EXTERNAL_URL` n'existe pas. Ce mécanisme ne
+sert qu'en cas de retour sur l'offre gratuite de Render.
 
 L'offre gratuite de Render arrête le service après 15 minutes sans requête
 entrante. Au démarrage, `server.js` programme un appel à
@@ -449,8 +686,10 @@ retirés du projet : voir « Historique » plus bas.
 
 ## Variables d'environnement
 
-Toutes se règlent sur Render dans **Environment**. Ne jamais les committer :
-`.env` est dans `.gitignore`, et `.env.example` ne contient aucune valeur secrète.
+Toutes se règlent sur le VPS dans `/etc/aproxy.env` ([Changer un
+secret](#changer-un-secret)). Ne jamais les committer : le dépôt est public. `.env`
+est dans `.gitignore`, et `deploy/aproxy.env.example` ne contient aucune valeur
+secrète.
 
 | Variable | Obligatoire | Rôle | Section |
 |---|---|---|---|
@@ -464,10 +703,10 @@ Toutes se règlent sur Render dans **Environment**. Ne jamais les committer :
 | `ADS` | non | `off` coupe la publicité Adsterra | Publicité Adsterra |
 | `ADS_DIRECT_LINK` | non | URL https du Smartlink Adsterra, ouvert au clic sur « Créer une adresse » | Publicité Adsterra |
 | `ADSENSE_CLIENT`, `ADSENSE_SLOT` | non | AdSense, désactivé par défaut | Google AdSense |
-| `PUBLIC_SITE_URL` | `https://aproxy.art` | origine HTTPS utilisée pour les URLs canoniques, `robots.txt` et `sitemap.xml` |
+| `PUBLIC_SITE_URL` | non | origine HTTPS des URLs canoniques, de `robots.txt` et de `sitemap.xml` ; `https://aproxy.art` par défaut | — |
 | `SITE_OWNER`, `SITE_CONTACT`, `SITE_SOURCE_URL` | non | pages légales | Informations légales |
 | `KEEPALIVE`, `KEEPALIVE_URL`, `KEEPALIVE_INTERVAL_MIN` | non | anti-veille | Anti-veille |
-| `PORT`, `RENDER_EXTERNAL_URL` | fournies par Render | écoute et anti-veille | — |
+| `HOST`, `PORT` | fournies par `aproxy.service` | adresse et port d'écoute, `127.0.0.1:3000` | — |
 
 Une clé ou un secret collé ailleurs (conversation, capture, ticket) doit être
 considéré comme exposé : le révoquer dans Resend et en créer un nouveau.
@@ -509,87 +748,6 @@ curl -I http://localhost:3000/epoxy/index.mjs
 curl -I http://localhost:3000/sw.js
 ```
 
-## Déploiement sur Render.com
-
-Service actuel : dépôt `CodeWithDevil0/proxy`, branche `main`, domaine
-`aproxy.art`. Un push sur `main` redéploie ; un changement de variable
-d'environnement demande aussi un redéploiement.
-
-Pour un nouveau service :
-
-1. Poussez le projet sur un dépôt GitHub (le dossier `node_modules` est ignoré) :
-
-   ```bash
-   git init
-   git add .
-   git commit -m "AnonProxy"
-   git remote add origin <url-de-votre-depot>
-   git push -u origin main
-   ```
-
-2. Sur [Render](https://dashboard.render.com) : **New → Web Service** et connectez le dépôt.
-
-3. Configurez le service :
-
-   | Champ            | Valeur          |
-   |------------------|-----------------|
-   | Runtime          | Node            |
-   | Build Command    | `npm install`   |
-   | Start Command    | `npm start`     |
-   | Instance Type    | Free (ou plus)  |
-
-4. **Create Web Service** : Render injecte `PORT`
-   (`process.env.PORT || 3000` dans `server.js` gère l'écoute) et termine le TLS
-   à la frontière, donc le service est servi en HTTPS — requis par le Service
-   Worker.
-
-Render laisse passer l'upgrade WebSocket de `/wisp/` sans configuration
-supplémentaire.
-
-5. Ajoutez les variables de [Variables d'environnement](#variables-denvironnement),
-   puis redéployez.
-
-## Déploiement sur un VPS Debian
-
-`deploy/install.sh` installe Node.js 24, Caddy (certificat HTTPS automatique), le
-service systemd `aproxy` et le pare-feu, sur Debian 12 ou 13. Le relancer met à
-jour le code et les domaines sans toucher aux secrets.
-
-```bash
-bash deploy/install.sh test.aproxy.art             # essai sur un sous-domaine
-bash deploy/install.sh aproxy.art www.aproxy.art   # production, www redirige
-```
-
-- Secrets : `/etc/aproxy.env` sur le VPS (lisible par root seulement), créé depuis
-  `deploy/aproxy.env.example`. Après une modification : `systemctl restart aproxy`.
-- Logs : `journalctl -u aproxy -f` pour le site, `journalctl -u caddy -f` pour HTTPS.
-- `server.js` n'écoute que sur `127.0.0.1` (variable `HOST`) ; Caddy est le seul
-  point d'entrée public et retire l'en-tête `CF-Connecting-IP` des visiteurs.
-- Les ports sortants 25, 465 et 587 sont bloqués : `/wisp/` est public et pourrait
-  sinon servir à envoyer du spam depuis l'adresse IP du VPS.
-- `private-net.js` empêche `/proxy/<url>` et `?__cpo=` d'atteindre le réseau interne
-  du VPS. `wisp-js` fait de même pour `/wisp/`.
-
-### Mise à jour automatique depuis GitHub
-
-`deploy/enable-auto-update.sh` (à lancer une fois sur le VPS, avec `sudo`) installe un
-timer systemd. Chaque minute, le VPS regarde la branche `main` ; si elle a changé, il
-installe la nouvelle version. Si le dépôt devient privé, relancer le script avec
-`git@github.com:CodeWithDevil0/proxy.git` : il affiche une clé à ajouter sur GitHub.
-
-- Un commit invalide est refusé (fichier manquant, erreur de syntaxe, `npm ci` en
-  échec, site qui ne démarre pas) et la version précédente reste en ligne.
-- Seul le code du site suit GitHub. Après un changement dans `deploy/`, relancer
-  `install.sh` ou `enable-auto-update.sh` à la main.
-- Suivi : `journalctl -u aproxy-update -n 20`.
-- Pause : `systemctl disable --now aproxy-update.timer`.
-
-### Frontend hébergé ailleurs
-
-Ce n'est pas possible. Un Service Worker ne peut contrôler que des URL de **sa
-propre origine** : l'interface, `/sw.js`, les bundles et le préfixe `/~/sj/`
-doivent être servis par le même hôte.
-
 ## État vérifié
 
 Vérifié en local sur `http://localhost:3000` (Node v24.20.0), comparé à la même
@@ -619,7 +777,7 @@ page chargée en direct dans le même navigateur :
 
 Non vérifié : la lecture vidéo jusqu'au bout. Les connexions vers
 `*.googlevideo.com` partent mais se terminent en `ECONNRESET` sur la machine de
-test, dont le réseau est filtré. À confirmer sur le déploiement Render.
+test, dont le réseau est filtré. À confirmer en production.
 
 ### Vérifié le 14/12/2026
 
@@ -674,7 +832,7 @@ revenaient en 500.
 - **DRM** : les flux protégés par Widevine/EME (Netflix, certaines vidéos
   YouTube) ne jouent pas à travers un proxy — la licence est liée à l'origine
   réelle. Ce n'est pas contournable côté serveur.
-- **Réputation de l'IP** : les IPs de datacenter (Render) déclenchent les
+- **Réputation de l'IP** : les IPs de datacenter (celle du VPS) déclenchent les
   protections anti-robot de Google. Attendez-vous à des captchas sur les
   connexions de compte. Constaté :
   - YouTube affiche parfois « Sign in to confirm you're not a bot » ;
@@ -689,7 +847,7 @@ revenaient en 500.
   [Correctif YouTube](#correctif-youtube--view-transitions-désactivées)). Les
   sites qui les utilisent changent de vue sans animation.
 - **`/wisp/` est un relais TCP brut** ouvert à qui connaît l'URL du service.
-  Le trafic sortant est imputé à votre compte Render.
+  Le trafic sortant compte dans l'usage équitable du VPS.
 - **Cookies du chemin unblocker** : en mémoire, non persistants entre les
   redémarrages du service. Cloisonnés par visiteur via le cookie de session
   `__apx_sid` (HttpOnly, aléatoire, 128 bits) ; sessions purgées après 24 h
