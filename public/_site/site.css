@@ -539,6 +539,7 @@ body.has-proxy-tabs .welcome .hero { min-height: calc(100vh - var(--bar-h) - var
 .proxy-frame-stack { position: absolute; inset: 0; background: #fff; }
 .proxy-frame { position: absolute; inset: 0; display: none; width: 100%; height: 100%; border: 0; background: #fff; }
 .proxy-frame.is-active { display: block; }
+.proxy-extension-note { position: absolute; left: 50%; bottom: 20px; z-index: 1; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border: 1px solid var(--line-2); border-radius: 12px; color: var(--text); background: rgba(20,20,23,.94); box-shadow: 0 12px 40px rgba(0,0,0,.4); font-size: 13px; pointer-events: none; }
 
 .proxy-loading { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; overflow: auto; padding: 28px 18px; background: radial-gradient(ellipse at 50% 35%, rgba(255,45,61,.12), transparent 48%), rgba(10,10,11,.96); backdrop-filter: blur(18px); }
 .proxy-loading-card { width: min(100%, 520px); padding: clamp(24px, 5vw, 42px); border: 1px solid var(--line-2); border-radius: 22px; background: rgba(20,20,23,.94); box-shadow: 0 30px 100px rgba(0,0,0,.42); text-align: center; }

@@ -45,6 +45,7 @@ let readyPromise = null;
 let tabs = [];
 let activeTabId = null;
 let nextTabId = 1;
+let chessModule = null; // chess-extension.js, charge a la premiere visite de chess.com
 
 function setLoading(active, label) {
   loader.classList.toggle("active", active);
@@ -187,6 +188,7 @@ function closeTab(tab, event) {
   const index = tabs.indexOf(tab);
   if (index < 0) return;
   const wasActive = tab.id === activeTabId;
+  if (chessModule && tab.iframe) chessModule.stop(tab.iframe);
   if (tab.iframe) tab.iframe.remove();
   tabs.splice(index, 1);
   if (wasActive) activateTab(tabs[Math.max(0, index - 1)] || null);
@@ -426,6 +428,36 @@ if (newTabBtn) {
     heroInput.focus();
   });
 }
+
+// Adresse reelle de la page affichee dans un onglet, ou null.
+function frameUrl(iframe) {
+  try {
+    const path = iframe.contentWindow.location.pathname;
+    const match = /^\/~\/sj\/[^/]+\/[^/]+\/(.+)$/.exec(path);
+    return match ? new URL(decodeURIComponent(match[1])).href : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Extension Chess Advisor sur chess.com : voir chess-extension.js. L'adresse est
+// relue en continu, car chess.com change de page sans recharger.
+function isChessUrl(url) {
+  return Boolean(url) && /^(www\.)?chess\.com$/.test(new URL(url).hostname);
+}
+window.setInterval(async function () {
+  const open = tabs.filter(function (tab) { return tab.iframe && tab.hasNavigated; });
+  if (!chessModule && !open.some(function (tab) { return isChessUrl(frameUrl(tab.iframe)); })) return;
+  try {
+    chessModule = await import("/chess-extension.js" + new URL(import.meta.url).search);
+    await Promise.all(open.map(function (tab) {
+      const iframe = tab.iframe;
+      return chessModule.sync(iframe, function () { return frameUrl(iframe); });
+    }));
+  } catch (err) {
+    console.warn("Chess Advisor indisponible :", err);
+  }
+}, 500);
 
 const chips = document.querySelectorAll(".chip");
 for (let i = 0; i < chips.length; i++) {

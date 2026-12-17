@@ -369,6 +369,28 @@ Pistes écartées pendant l'enquête (le crash persistait) : flag `sourcemaps`
 vidéo, pubs et modules du lecteur, flux de réponse, flags Scramjet, JIT V8,
 versions alpha de Scramjet 3.0.0 / controller 0.2.0.
 
+## Extension Chess Advisor sur chess.com
+
+Sur `chess.com`, le proxy fait tourner l'extension Chess Advisor (Stockfish 16 :
+flèches, score, jeu automatique). Un site ne peut pas installer d'extension Chrome ;
+`public/chess-extension.js` exécute donc ses scripts dans la page d'aproxy et leur
+donne le document de l'iframe. Le visiteur n'a rien à installer, quel que soit son
+navigateur, et le calcul se fait chez lui.
+
+- **Pages concernées** : `/play/computer`, `/play/coach`, `/game/computer`,
+  `/practice` et `/analysis` (`ALLOWED_PATH`). Dans une partie contre quelqu'un,
+  l'extension s'arrête : l'aide d'un moteur y est interdite par Chess.com.
+- **Mettre l'extension à jour** : recopier `content.js`, `overlay.js`, `popup.js`,
+  `lib/logic.js`, `engine/chess.global.js` dans `public/extensions/chess/`, et
+  `engine/stockfish-nnue-16-single.js` dans `public/extensions/chess/engine/`. Ces
+  fichiers sont des copies, sans modification.
+- **Moteur** : le `.wasm` et le réseau de 40 Mo viennent du paquet npm `stockfish`
+  (version épinglée : les noms de fichiers en dépendent). Ils sont téléchargés quand
+  un échiquier apparaît, puis gardés en cache un an par le navigateur.
+- **Réglages du visiteur** : `localStorage`, clé `aproxy.chessSettings`.
+- **Cloudflare** : chess.com peut afficher une vérification anti-robot à travers le
+  proxy. Elle n'est pas contournée ; tant qu'elle bloque, l'échiquier n'apparaît pas.
+
 ## Structure du projet
 
 ```
@@ -398,6 +420,8 @@ versions alpha de Scramjet 3.0.0 / controller 0.2.0.
 │   ├── _site/                # site.css, motion.js, globe.js, ads.js, logotext.png, logo-mark.png, favicon-32x32.png
 │   ├── mail-client.js        # interface de /mail (création, actualisation toutes les 10 s)
 │   ├── chat-client.js        # interface de /chat (choix du modèle, réponse au fil de l'eau)
+│   ├── chess-extension.js    # lance l'extension Chess Advisor sur chess.com
+│   ├── extensions/chess/     # scripts de l'extension, copiés tels quels
 │   ├── page-shim.js          # correctif exécuté en tête de chaque page proxifiée (View Transitions)
 │   ├── proxy-client.js       # Controller Scramjet + câblage de l'interface (module ES)
 │   ├── sw.js                 # Service Worker (servi à la racine, scope /)
@@ -890,6 +914,7 @@ revenaient en 500.
   | `express` | 4.22.3 | MIT |
   | `cors` | 2.8.6 | MIT |
   | `pg` | 8.23.1 | MIT |
+  | `stockfish` | 16.0.0 | GPL-3.0 |
 
   Un service AGPL servi publiquement oblige à proposer le code source
   correspondant à ses utilisateurs, modifications comprises.

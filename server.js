@@ -371,6 +371,12 @@ function computeAssetVersion() {
     "mail-client.js",
     "chat-client.js",
     "checker-client.js",
+    "chess-extension.js",
+    "extensions/chess/chess.global.js",
+    "extensions/chess/logic.js",
+    "extensions/chess/overlay.js",
+    "extensions/chess/content.js",
+    "extensions/chess/popup.js",
   ]) {
     try {
       h.update(fs.readFileSync(path.join(__dirname, "public", f)));
@@ -1111,6 +1117,20 @@ app.get("/controller/aproxy.inject.js", (req, res) => {
 app.use("/scramjet", serveStatic(scramjetPath, () => BUNDLE_CACHE));
 app.use("/controller", serveStatic(controllerPath, () => BUNDLE_CACHE));
 app.use("/epoxy", serveStatic(epoxyPath, () => BUNDLE_CACHE));
+
+// Moteur de l'extension Chess Advisor (public/chess-extension.js). Le réseau pèse
+// 40 Mo : il vient du paquet npm, pas du dépôt, et passe sans compression (gain
+// de 16 % seulement). Version épinglée, donc cache d'un an.
+const stockfishPath = path.join(path.dirname(require.resolve("stockfish/package.json")), "src");
+for (const [name, type] of [
+  ["stockfish-nnue-16-single.wasm", "application/wasm"],
+  ["nn-5af11540bbfe.nnue", "application/octet-stream"],
+]) {
+  app.get(`/extensions/chess/engine/${name}`, (req, res) => {
+    res.setHeader("Content-Type", type);
+    res.sendFile(path.join(stockfishPath, name), { maxAge: "365d", immutable: true });
+  });
+}
 
 // Le Service Worker est servi à la racine : son scope est "/", qui couvre le
 // préfixe des frames (/~/sj/...). Pas d'en-tête Service-Worker-Allowed requis.
