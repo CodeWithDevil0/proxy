@@ -452,7 +452,11 @@ window.setInterval(async function () {
     chessModule = await import("/chess-extension.js" + new URL(import.meta.url).search);
     await Promise.all(open.map(function (tab) {
       const iframe = tab.iframe;
-      return chessModule.sync(iframe, function () { return frameUrl(iframe); });
+      return chessModule.sync(
+        iframe,
+        function () { return frameUrl(iframe); },
+        function (url) { tab.frame.go(url); }
+      );
     }));
   } catch (err) {
     console.warn("Chess Advisor indisponible :", err);

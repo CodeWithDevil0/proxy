@@ -15,13 +15,31 @@ const BASE = "/extensions/chess/";
 const SCRIPTS = ["chess.global.js", "logic.js", "overlay.js", "content.js", "popup.js"];
 const SETTINGS_KEY = "aproxy.chessSettings";
 
-// Pages sans adversaire humain : ordinateur, coach, entrainement, analyse. Dans
-// une partie contre quelqu'un, l'aide d'un moteur est de la triche.
-const ALLOWED_PATH =
-  /^\/(?:[a-z]{2}(?:[-_][a-z]{2})?\/)?(?:play\/(?:computer|coach)|game\/computer|practice|analysis)(?:\/|$)/i;
+// Pages sans adversaire humain, ou l'analyse tourne. Ailleurs (parties en ligne,
+// tournois, duels et classements de problemes), l'extension reste visible mais en
+// pause : dans une partie contre quelqu'un, l'aide d'un moteur est de la triche.
+const ALLOWED_PATH = new RegExp(
+  "^/(?:[a-z]{2}(?:[-_][a-z]{2})?/)?(?:" +
+    [
+      "play/(?:computer|coach)",
+      "game/computer",
+      "practice",
+      "analysis",
+      "puzzles(?!/(?:battle|rush))",
+      "lessons",
+      "learn",
+      "openings",
+      "explorer",
+      "endgames",
+      "drills",
+      "vision",
+    ].join("|") +
+    ")(?:/|$)",
+  "i"
+);
 
 const instances = new Map(); // iframe -> { doc, stop }
-const announced = new WeakSet();
+const badges = new Map(); // iframe -> bouton "en pause"
 let programPromise = null;
 
 export function isChessHost(hostname) {
@@ -212,41 +230,82 @@ function start(program, iframe, currentUrl) {
   return { doc, stop };
 }
 
-function announce(iframe) {
-  if (announced.has(iframe)) return;
-  announced.add(iframe);
-  const note = document.createElement("div");
-  note.className = "proxy-extension-note";
-  note.setAttribute("role", "status");
-  note.textContent = "♞ Chess Advisor s’active contre l’ordinateur et en analyse.";
-  iframe.parentElement.append(note);
-  window.setTimeout(() => note.remove(), 8000);
+// Bouton affiche sur les pages de chess.com ou l'analyse est en pause : il dit
+// pourquoi et mene a celles ou elle marche.
+function createBadge(iframe, open) {
+  const badge = document.createElement("div");
+  badge.className = "chess-badge";
+  badge.innerHTML =
+    '<div class="chess-badge-panel" hidden><strong>Chess Advisor est en pause ici</strong>' +
+    "<p>Il donne les meilleurs coups contre l’ordinateur, sur les problèmes et en analyse, " +
+    "pas dans les parties contre de vrais joueurs.</p>" +
+    '<button type="button" data-path="/play/computer">Jouer contre l’ordinateur</button>' +
+    '<button type="button" data-path="/analysis">Ouvrir l’analyse</button></div>' +
+    '<button type="button" class="chess-badge-toggle" aria-expanded="false">' +
+    '<span aria-hidden="true">♞</span> Chess Advisor · en pause</button>';
+  const panel = badge.querySelector(".chess-badge-panel");
+  const toggle = badge.querySelector(".chess-badge-toggle");
+  const show = (visible) => {
+    panel.hidden = !visible;
+    toggle.setAttribute("aria-expanded", String(visible));
+  };
+  toggle.addEventListener("click", () => show(panel.hidden));
+  for (const button of panel.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      show(false);
+      open("https://www.chess.com" + button.dataset.path);
+    });
+  }
+  iframe.parentElement.append(badge);
+  return badge;
 }
 
-export function stop(iframe) {
+function updateBadge(iframe, onChess, open) {
+  const visible = onChess && !instances.has(iframe) && iframe.classList.contains("is-active");
+  let badge = badges.get(iframe);
+  if (!badge) {
+    if (!visible) return;
+    badge = createBadge(iframe, open);
+    badges.set(iframe, badge);
+  }
+  badge.hidden = !visible;
+}
+
+function stopInstance(iframe) {
   const instance = instances.get(iframe);
   if (!instance) return;
   instances.delete(iframe);
   instance.stop();
 }
 
-// Appele regulierement par proxy-client.js avec l'adresse reelle de l'onglet
-// (null si elle est illisible). chess.com change de page sans recharger : il
-// faut pouvoir demarrer et arreter en cours de route.
-export async function sync(iframe, currentUrl) {
-  const allowed = () => {
-    const url = currentUrl();
-    return Boolean(url) && isChessHost(new URL(url).hostname) && ALLOWED_PATH.test(new URL(url).pathname);
+// Onglet ferme.
+export function stop(iframe) {
+  stopInstance(iframe);
+  const badge = badges.get(iframe);
+  if (badge) badge.remove();
+  badges.delete(iframe);
+}
+
+// Appele regulierement par proxy-client.js. currentUrl() rend l'adresse reelle de
+// l'onglet (null si elle est illisible), open(url) y ouvre une autre page.
+// chess.com change de page sans recharger : il faut pouvoir demarrer et arreter
+// en cours de route.
+export async function sync(iframe, currentUrl, open) {
+  const page = () => {
+    const url = currentUrl() && new URL(currentUrl());
+    return url && isChessHost(url.hostname) ? url.pathname : null;
   };
+  const allowed = () => ALLOWED_PATH.test(page() || "");
   const running = instances.get(iframe);
-  if (running && (running.doc !== iframe.contentDocument || !allowed())) stop(iframe);
+  if (running && (running.doc !== iframe.contentDocument || !allowed())) stopInstance(iframe);
 
-  if (currentUrl() && isChessHost(new URL(currentUrl()).hostname)) announce(iframe);
-  if (instances.has(iframe) || !allowed()) return;
-
-  const program = await loadProgram();
-  const doc = iframe.contentDocument;
-  if (instances.has(iframe) || !iframe.isConnected || !allowed()) return;
-  if (!doc || !doc.body || doc.readyState === "loading") return;
-  instances.set(iframe, start(program, iframe, () => currentUrl() || "about:blank"));
+  if (!instances.has(iframe) && allowed()) {
+    const program = await loadProgram();
+    const doc = iframe.contentDocument;
+    if (!iframe.isConnected) return;
+    if (!instances.has(iframe) && allowed() && doc && doc.body && doc.readyState !== "loading") {
+      instances.set(iframe, start(program, iframe, () => currentUrl() || "about:blank"));
+    }
+  }
+  updateBadge(iframe, page() !== null && !allowed(), open);
 }

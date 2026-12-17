@@ -377,9 +377,10 @@ flèches, score, jeu automatique). Un site ne peut pas installer d'extension Chr
 donne le document de l'iframe. Le visiteur n'a rien à installer, quel que soit son
 navigateur, et le calcul se fait chez lui.
 
-- **Pages concernées** : `/play/computer`, `/play/coach`, `/game/computer`,
-  `/practice` et `/analysis` (`ALLOWED_PATH`). Dans une partie contre quelqu'un,
-  l'extension s'arrête : l'aide d'un moteur y est interdite par Chess.com.
+- **Pages concernées** : le bouton Chess Advisor apparaît sur tout chess.com.
+  L'analyse tourne contre l'ordinateur et le coach, sur les problèmes, les leçons et
+  en analyse (`ALLOWED_PATH`). Elle est en pause ailleurs, dont les parties contre
+  quelqu'un : l'aide d'un moteur y est interdite par Chess.com.
 - **Mettre l'extension à jour** : recopier `content.js`, `overlay.js`, `popup.js`,
   `lib/logic.js`, `engine/chess.global.js` dans `public/extensions/chess/`, et
   `engine/stockfish-nnue-16-single.js` dans `public/extensions/chess/engine/`. Ces
@@ -390,6 +391,14 @@ navigateur, et le calcul se fait chez lui.
 - **Réglages du visiteur** : `localStorage`, clé `aproxy.chessSettings`.
 - **Cloudflare** : chess.com peut afficher une vérification anti-robot à travers le
   proxy. Elle n'est pas contournée ; tant qu'elle bloque, l'échiquier n'apparaît pas.
+
+## CSS ajouté par nœud texte
+
+Scramjet réécrit les `url(...)` du CSS posé par `textContent`, `innerHTML` ou
+`insertRule`, mais pas celui ajouté par `style.append(document.createTextNode(css))`.
+Une adresse relative pointait alors vers aproxy (404) : images de fond manquantes.
+`public/page-shim.js` surveille les `<style>` et réécrit ces nœuds sur place. Restent
+non couverts : `cssRules[i].style.backgroundImage = …` et `attributeStyleMap`.
 
 ## Structure du projet
 
