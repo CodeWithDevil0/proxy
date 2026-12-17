@@ -310,6 +310,7 @@ const PAGES = {
   "/mail": "mail.html",
   "/chat": "chat.html",
   "/checker": "checker.html",
+  "/game": "game.html",
   "/guide": "guide.html",
   "/a-propos": "a-propos.html",
   "/conditions": "conditions.html",

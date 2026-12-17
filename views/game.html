@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0b">
+  <title>Game · Open-Aim — aproxy</title>
+  <link rel="icon" href="/_site/favicon.svg">
+  <link rel="stylesheet" href="/_site/site.css?v=<!--ASSET_V-->">
+  <style>
+    body.page {margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:#0a0a0b}
+    .site-nav {flex:none}
+    .nav-links a[href="/game"] {color:var(--text)}
+    .nav-links a[href="/game"]::after {transform:scaleX(1)}
+    main {display:flex;flex:1;min-height:0;flex-direction:column}
+    .game-tools {display:flex;gap:14px;align-items:center;padding:7px 2vw;border-bottom:1px solid #ffffff20;font-size:13px}
+    .game-tools strong {margin-right:auto}
+    .game-tools a {color:var(--muted)}
+    .game-tools button {font:inherit;border:1px solid #ffffff35;background:#ffffff0d;color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer}
+    .game-tools button:hover {background:#ffffff20}
+    iframe {width:100%;flex:1;min-height:0;border:0;background:#0a0a0b}
+    @media(max-width:480px){.game-tools{font-size:12px;gap:8px}.game-tools button{padding:5px}}
+  </style>
+</head>
+<body class="page">
+  <!--SITE_HEADER-->
+  <main>
+    <div class="game-tools">
+      <strong>Open-Aim</strong>
+      <a href="https://82.26.80.127/aim" target="_blank" rel="noopener noreferrer">Ouvrir à part ↗</a>
+      <button type="button" id="expand">Plein écran</button>
+    </div>
+    <iframe id="game" title="Open-Aim · Entraînement à la visée" src="https://82.26.80.127/aim" allow="fullscreen; autoplay" allowfullscreen referrerpolicy="no-referrer"></iframe>
+  </main>
+  <script>
+    const frame = document.getElementById('game');
+    const expand = document.getElementById('expand');
+    document.querySelector('.nav-links a[href="/game"]')?.setAttribute('aria-current','page');
+    expand.hidden = !document.fullscreenEnabled;
+    expand.onclick = async () => {
+      try { await frame.requestFullscreen(); frame.focus(); }
+      catch { expand.textContent = 'Plein écran indisponible'; }
+    };
+  </script>
+</body>
+</html>
