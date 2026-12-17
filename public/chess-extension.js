@@ -230,6 +230,59 @@ function start(program, iframe, currentUrl) {
   return { doc, stop };
 }
 
+// A travers le proxy, chess.com n'affiche parfois ni les cases ni les pieces :
+// les elements sont la, sans leur image de fond. On la pose alors nous-memes, avec
+// le theme par defaut du site, sur tout chess.com. Un plateau qui s'affiche deja
+// n'est pas touche.
+const THEMES = "https://images.chesscomfiles.com/chess-themes/";
+const BOARD = "wc-chess-board, chess-board";
+const REPAIR_DELAY_MS = 1500; // laisse le site poser son propre theme
+const repairs = new WeakMap(); // document -> { since, board, pieces }
+
+function repairCss(part) {
+  const image = (file) => "{background-image:url(" + THEMES + file + ") !important;" +
+    "background-size:100% 100% !important;background-repeat:no-repeat !important}";
+  if (part === "board") return "wc-chess-board,chess-board" + image("boards/green/150.png");
+  let css = "";
+  for (const color of "wb") {
+    for (const kind of "prnbqk") {
+      const code = color + kind;
+      css += ".piece." + code + ",.promotion-piece." + code + image("pieces/neo/150/" + code + ".png");
+    }
+  }
+  return css;
+}
+
+function backgroundWorks(element) {
+  const match = /url\("(.+?)"\)/.exec(getComputedStyle(element).backgroundImage);
+  if (!match) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
+    image.src = match[1];
+  });
+}
+
+async function repairBoard(doc) {
+  const board = doc && [...doc.querySelectorAll(BOARD)].find((el) => el.getBoundingClientRect().width > 100);
+  if (!board) return;
+  let state = repairs.get(doc);
+  if (!state) repairs.set(doc, (state = { since: Date.now() }));
+  if (Date.now() - state.since < REPAIR_DELAY_MS) return;
+  const piece = [...board.querySelectorAll(".piece")].find((el) => /(?:^| )[wb][prnbqk](?: |$)/.test(el.className));
+  for (const [part, element] of [["board", board], ["pieces", piece]]) {
+    if (state[part] || !element) continue;
+    state[part] = true; // une seule verification par page
+    if (await backgroundWorks(element)) continue;
+    console.info("[aproxy] chess.com : image manquante, redessinee :", part, getComputedStyle(element).backgroundImage);
+    // textContent de l'iframe : Scramjet fait passer ces adresses par le proxy.
+    const style = doc.createElement("style");
+    style.textContent = repairCss(part);
+    doc.head.append(style);
+  }
+}
+
 // Bouton affiche sur les pages de chess.com ou l'analyse est en pause : il dit
 // pourquoi et mene a celles ou elle marche.
 function createBadge(iframe, open) {
@@ -308,4 +361,5 @@ export async function sync(iframe, currentUrl, open) {
     }
   }
   updateBadge(iframe, page() !== null && !allowed(), open);
+  if (page() !== null) await repairBoard(iframe.contentDocument);
 }
