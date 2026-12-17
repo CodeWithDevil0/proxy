@@ -389,6 +389,9 @@ navigateur, et le calcul se fait chez lui.
   (version épinglée : les noms de fichiers en dépendent). Ils sont téléchargés quand
   un échiquier apparaît, puis gardés en cache un an par le navigateur.
 - **Réglages du visiteur** : `localStorage`, clé `aproxy.chessSettings`.
+- **Plateau** : si l'image des cases ou des pièces manque, `repairBoard()` les
+  redessine avec le thème par défaut de chess.com. Le thème choisi par le visiteur
+  n'est alors pas repris.
 - **Cloudflare** : chess.com peut afficher une vérification anti-robot à travers le
   proxy. Elle n'est pas contournée ; tant qu'elle bloque, l'échiquier n'apparaît pas.
 

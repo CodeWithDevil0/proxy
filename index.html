@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnonProxy — Navigation anonyme</title>
+  <!--ADSENSE_HEAD-->
+  <style>
+    :root {
+      --bar-h: 64px;
+      --bg: #0b0e14;
+      --bar-bg: rgba(15, 19, 28, 0.92);
+      --panel: #121724;
+      --border: #222a3d;
+      --text: #e7eaf3;
+      --muted: #8a93a8;
+      --accent: #6c8cff;
+      --accent-2: #8b5cf6;
+      --danger: #ff8a8a;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    /* ---------- Barre de navigation fixe ---------- */
+    .navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--bar-h);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 18px;
+      background: var(--bar-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .brand .logo {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .brand span em {
+      font-style: normal;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .url-form {
+      flex: 1;
+      display: flex;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .url-input {
+      flex: 1;
+      min-width: 0;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0c101a;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .url-input::placeholder { color: var(--muted); }
+
+    .url-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.18);
+    }
+
+    .btn {
+      height: 40px;
+      padding: 0 20px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.15s, transform 0.1s, border-color 0.2s;
+    }
+
+    .btn:hover { filter: brightness(1.15); border-color: #313c58; }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #fff;
+    }
+
+    /* ---------- Indicateur de chargement ---------- */
+    .loader {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 160px;
+      justify-content: flex-end;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 3px solid rgba(138, 147, 168, 0.3);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .loader.active .spinner { opacity: 1; }
+
+    .loader-label {
+      font-size: 12.5px;
+      color: var(--muted);
+      opacity: 0;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+
+    .loader.active .loader-label { opacity: 1; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- Bandeau d'erreur ---------- */
+    .error-bar {
+      position: fixed;
+      top: var(--bar-h);
+      left: 0;
+      right: 0;
+      display: none;
+      padding: 10px 18px;
+      background: rgba(60, 18, 24, 0.95);
+      border-bottom: 1px solid #5a2630;
+      color: var(--danger);
+      font-size: 13.5px;
+      line-height: 1.5;
+      z-index: 15;
+    }
+
+    .error-bar.visible { display: block; }
+
+    /* ---------- Écran d'accueil (overlay au-dessus de l'iframe) ---------- */
+    .welcome {
+      position: fixed;
+      top: var(--bar-h);
+      left: 0;
+      width: 100vw;
+      height: calc(100vh - var(--bar-h));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      background:
+        radial-gradient(ellipse 700px 400px at 50% 0%, rgba(108, 140, 255, 0.12), transparent),
+        var(--bg);
+      z-index: 10;
+      text-align: center;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    /* ---------- Emplacement AdSense (écran d'accueil uniquement) ---------- */
+    .ad-slot {
+      width: min(728px, 100%);
+      min-height: 90px;
+      margin-top: 8px;
+    }
+
+    .welcome.hidden { display: none; }
+
+    .welcome h1 {
+      font-size: clamp(26px, 4vw, 40px);
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .welcome h1 em {
+      font-style: normal;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .welcome p { color: var(--muted); font-size: 15px; max-width: 520px; line-height: 1.6; }
+
+    .suggestions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+    .chip {
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: border-color 0.2s, filter 0.15s;
+    }
+
+    .chip:hover { border-color: var(--accent); filter: brightness(1.2); }
+
+    /* ---------- Iframe ---------- */
+    #frame {
+      position: fixed;
+      top: var(--bar-h);
+      left: 0;
+      width: 100vw;
+      height: calc(100vh - var(--bar-h));
+      border: none;
+      background: #ffffff;
+      z-index: 1;
+    }
+
+    @media (max-width: 640px) {
+      .brand span { display: none; }
+      .loader-label { display: none; }
+      .loader { min-width: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barre de navigation -->
+  <header class="navbar">
+    <div class="brand">
+      <div class="logo">&#9678;</div>
+      <span>Anon<em>Proxy</em></span>
+    </div>
+
+    <form class="url-form" id="urlForm" autocomplete="off">
+      <input
+        class="url-input"
+        id="urlInput"
+        type="text"
+        inputmode="url"
+        spellcheck="false"
+        placeholder="Saisissez une URL… (ex: youtube.com)"
+        aria-label="URL à proxifier"
+      />
+      <button class="btn btn-primary" id="goBtn" type="submit">Aller</button>
+      <button class="btn" id="homeBtn" type="button">Accueil</button>
+    </form>
+
+    <div class="loader" id="loader" aria-live="polite">
+      <div class="spinner"></div>
+      <span class="loader-label" id="loaderLabel">Chargement…</span>
+    </div>
+  </header>
+
+  <!-- Bandeau d'erreur -->
+  <div class="error-bar" id="errorBar" role="alert"></div>
+
+  <!-- Écran d'accueil -->
+  <section class="welcome" id="welcome">
+    <h1>Naviguez de façon <em>anonyme</em></h1>
+    <p>
+      Entrez une URL dans la barre ci-dessus : la page s'affichera via le proxy,
+      sans exposer votre IP ni vos en-têtes auprès du site visité.
+    </p>
+    <div class="suggestions">
+      <button class="chip" data-url="https://www.youtube.com">youtube.com</button>
+      <button class="chip" data-url="https://www.twitch.tv">twitch.tv</button>
+      <button class="chip" data-url="https://en.wikipedia.org">wikipedia.org</button>
+      <button class="chip" data-url="https://example.com">example.com</button>
+    </div>
+    <!--ADSENSE_SLOT-->
+  </section>
+
+  <!-- Zone de navigation -->
+  <iframe
+    id="frame"
+    title="Contenu proxifié"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share"
+    allowfullscreen
+  ></iframe>
+
+  <!-- Scramjet : le coeur puis l'API du controller (scripts classiques, pas des
+       modules : ils posent les globales $scramjet et $scramjetController). -->
+  <script src="/scramjet/scramjet.js"></script>
+  <script src="/controller/controller.api.js"></script>
+  <script type="module" src="/proxy-client.js"></script>
+</body>
+</html>
