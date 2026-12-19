@@ -1153,7 +1153,7 @@ body.has-proxy-tabs .welcome .hero { min-height: calc(100vh - var(--bar-h) - var
 
 .nav-links { display: flex; gap: 26px; flex: 1; }
 
-.nav-links a { position: relative; color: var(--muted); text-decoration: none; font-size: 14.5px; font-weight: 500; transition: color 0.25s; }
+.nav-links a { position: relative; white-space: nowrap; color: var(--muted); text-decoration: none; font-size: 14.5px; font-weight: 500; transition: color 0.25s; }
 
 .nav-links a:hover, .nav-links a[aria-current="page"] { color: var(--text); }
 
@@ -1263,7 +1263,14 @@ body.has-proxy-tabs .welcome .hero { min-height: calc(100vh - var(--bar-h) - var
 }
 
 /* ---------- Responsive ---------- */
+@media (max-width: 1020px) {
+  .nav-inner { gap: 20px; }
+  .nav-links { gap: 16px; }
+}
+
 @media (max-width: 900px) {
+  .nav-links { display: none; }
+  .nav-inner { justify-content: space-between; }
   .grid { grid-template-columns: repeat(2, 1fr); }
   .steps { grid-template-columns: 1fr; gap: 0; }
   .steps::before { display: none; }
@@ -1303,6 +1310,42 @@ body.has-proxy-tabs .welcome .hero { min-height: calc(100vh - var(--bar-h) - var
   .navbar .brand-logo { height: 24px; }
   .main-nav-link { min-height: 32px; padding: 0 8px; font-size: 11px; }
 }
+
+/* ---------- Page /about : projets ---------- */
+.projects { position: relative; padding: 40px 0 110px; }
+.projects h2 { margin-bottom: 28px; font-size: 30px; letter-spacing: -0.03em; line-height: 1.2; }
+.project { display: flex; flex-direction: column; align-items: flex-start; padding: 0 0 24px; }
+.project > :not(.project-media) { margin-inline: 24px; }
+.project-media {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-bottom: 1px solid var(--line);
+}
+.project-media-empty {
+  display: grid;
+  place-items: center;
+  padding: 0 20px;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: rgba(255, 255, 255, 0.85);
+  background: radial-gradient(120% 140% at 100% 0%, rgba(255, 45, 61, 0.38), transparent 62%), var(--bg-elev);
+}
+.project-tag {
+  margin-top: 20px;
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 45, 61, 0.35);
+  border-radius: 999px;
+  color: #ff7a85;
+  font-size: 12px;
+  font-weight: 600;
+}
+.project h3 { margin-top: 12px; }
+.project-link { margin-top: 14px; font-size: 14.5px; font-weight: 600; }
 
 /* ---------- Moins d'animations ---------- */
 @media (prefers-reduced-motion: reduce) {

@@ -312,6 +312,7 @@ const PAGES = {
   "/checker": "checker.html",
   "/game": "game.html",
   "/guide": "guide.html",
+  "/about": "about.html",
   "/a-propos": "a-propos.html",
   "/conditions": "conditions.html",
   "/confidentialite": "confidentialite.html",
@@ -368,6 +369,8 @@ function computeAssetVersion() {
     "_site/logotext.png",
     "_site/logo-mark.png",
     "_site/ads.js",
+    "_site/projets/aproxy.webp",
+    "_site/projets/chess.webp",
     "proxy-client.js",
     "mail-client.js",
     "chat-client.js",
@@ -422,6 +425,8 @@ const MIME = {
   ".wasm": "application/wasm",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
   ".ico": "image/x-icon",
   ".map": "application/json; charset=utf-8",
   ".json": "application/json; charset=utf-8",
@@ -429,7 +434,7 @@ const MIME = {
 };
 const COMPRESS_MIN_BYTES = 1024;
 // Formats déjà compressés : brotli/gzip n'y gagnent rien.
-const NO_COMPRESS = new Set([".png"]);
+const NO_COMPRESS = new Set([".png", ".webp", ".jpg"]);
 const COMPRESSED_CACHE_MAX = 48 * 1024 * 1024;
 const compressedCache = new Map(); // clé -> Promise<Buffer>
 let compressedBytes = 0;

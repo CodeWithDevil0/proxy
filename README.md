@@ -8,13 +8,15 @@ Site [aproxy.art](https://aproxy.art) : un serveur Node.js/Express hébergé sur
 Pour le reste : [migration depuis Render](#migration-de-render-vers-le-vps-16122026),
 [administration du VPS](#administrer-le-vps), [pannes](#en-cas-de-panne).
 
-Il regroupe quatre services :
+Il regroupe ces services :
 
 | Service | Où | Section |
 |---|---|---|
 | Proxy web (Scramjet + Wisp, repli unblocker) | `/` | ci-dessous |
 | Boîtes e-mail temporaires (24 h) | `/mail` | [Boîtes e-mail temporaires](#boîtes-e-mail-temporaires) |
 | Chat IA (modèles NVIDIA, au choix) | `/chat` | [Chat IA](#chat-ia) |
+| Checker d'adresse IP (données ipwho.is) | `/checker` | [Routes servies](#routes-servies) |
+| Jeu Open-Aim, affiché dans une iframe depuis un autre serveur (`82.26.80.127`) | `/game` | [Routes servies](#routes-servies) |
 | Publicité Adsterra, chargée d'office | accueil et `/mail` | [Publicité Adsterra](#publicité-adsterra) |
 
 Toutes les variables d'environnement sont récapitulées dans
@@ -76,6 +78,17 @@ adresse à :
 
 Le plus simple est de partir d'une copie de `views/a-propos.html`, puis de changer le
 titre, la description et les adresses `/a-propos` dans son `<head>`.
+
+### Ajouter un projet ou une image sur `/about`
+
+1. Déposer l'image dans `public/_site/projets/`, en 16:9 (960x540 conseillé), au format
+   `.webp`, `.jpg` ou `.png`. Vérifier qu'elle ne montre ni pseudo, ni nom, ni onglet privé.
+2. Dans `views/about.html`, copier un bloc `<article class="card project">`, ou remplacer
+   le `<div class="project-media project-media-empty">` du projet par une balise
+   `<img class="project-media">` comme celle d'Aproxy.
+
+Le nom affiché en titre est `SITE_OWNER`. La page ne charge pas de publicité et n'est
+pas dans le sitemap.
 
 ### Ce qui se passe après un push
 
@@ -422,6 +435,9 @@ non couverts : `cssRules[i].style.backgroundImage = …` et `attributeStyleMap`.
 │   ├── index.html            # interface du proxy + page d'accueil (hero, FAQ…)
 │   ├── mail.html             # /mail
 │   ├── chat.html             # /chat
+│   ├── checker.html          # /checker
+│   ├── game.html             # /game
+│   ├── about.html            # /about (présentation, projets)
 │   ├── guide.html            # /guide
 │   ├── a-propos.html         # /a-propos
 │   ├── conditions.html       # /conditions
@@ -432,6 +448,7 @@ non couverts : `cssRules[i].style.backgroundImage = …` et `attributeStyleMap`.
 │   ├── _site/                # site.css, motion.js, globe.js, ads.js, logotext.png, logo-mark.png, favicon-32x32.png
 │   ├── mail-client.js        # interface de /mail (création, actualisation toutes les 10 s)
 │   ├── chat-client.js        # interface de /chat (choix du modèle, réponse au fil de l'eau)
+│   ├── checker-client.js     # interface de /checker (appel à ipwho.is)
 │   ├── chess-extension.js    # lance l'extension Chess Advisor sur chess.com
 │   ├── extensions/chess/     # scripts de l'extension, copiés tels quels
 │   ├── page-shim.js          # correctif exécuté en tête de chaque page proxifiée (View Transitions)
@@ -458,6 +475,8 @@ directement depuis `node_modules`.
 | `/` | interface + page d'accueil |
 | `/mail` | boîte e-mail temporaire (`noindex`) |
 | `/checker` | Checker d'IP publique et informations réseau estimées |
+| `/game` | jeu Open-Aim en iframe (serveur du jeu séparé) |
+| `/about` | « About me » : présentation et projets |
 | `/guide`, `/a-propos`, `/conditions`, `/confidentialite`, `/mentions-legales` | pages de contenu |
 | `POST /api/mailboxes` | crée une boîte ; rend l'adresse et un jeton (1 création / 15 s par IP) |
 | `GET /api/mailboxes` | messages de la boîte (`Authorization: Bearer <jeton>`) |
@@ -652,7 +671,7 @@ clé n'est jamais envoyée au navigateur, ni écrite dans les logs ou le dépôt
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `NVIDIA_API_KEY` | — | clé `nvapi-…` ; sans elle, le chat est désactivé |
-| `NVIDIA_MODELS` | 4 modèles Nemotron (`chat.js`) | modèles proposés, séparés par des virgules (`éditeur/modèle`) |
+| `NVIDIA_MODELS` | 2 modèles Nemotron (`chat.js`) | modèles proposés, séparés par des virgules (`éditeur/modèle`) |
 | `CHAT_RPM` | `35` | messages par minute pour tout le site ; à régler sous la limite de la clé |
 | `CHAT_DAILY_PER_IP` | `100` | messages par jour et par visiteur |
 | `NVIDIA_BASE_URL` | `https://integrate.api.nvidia.com/v1` | autre API compatible OpenAI, ou faux serveur pour les tests |

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About me — aproxy</title>
+  <meta name="description" content="Qui je suis et les projets que j'ai réalisés : sites web, outils et projets autour du jeu vidéo." />
+  <link rel="canonical" href="https://aproxy.art/about" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="fr_FR" />
+  <meta property="og:site_name" content="aproxy" />
+  <meta property="og:url" content="https://aproxy.art/about" />
+  <meta property="og:title" content="About me — aproxy" />
+  <meta property="og:description" content="Qui je suis et les projets que j'ai réalisés : sites web, outils et projets autour du jeu vidéo." />
+  <link rel="icon" type="image/png" sizes="32x32" href="/_site/favicon-32x32.png?v=<!--ASSET_V-->" />
+  <link rel="stylesheet" href="/_site/site.css?v=<!--ASSET_V-->" />
+  <script>document.documentElement.classList.add("js");</script>
+  <script src="/_site/motion.js?v=<!--ASSET_V-->" defer></script>
+</head>
+<body class="page">
+  <!--SITE_HEADER-->
+
+  <main class="container">
+    <section class="page-hero">
+      <span class="eyebrow">About me</span>
+      <h1>Moi, c'est <span class="accent"><!--SITE_OWNER--></span></h1>
+      <p>Je développe des sites web, des outils et des projets autour du jeu vidéo.</p>
+    </section>
+
+    <section class="projects" aria-labelledby="projets">
+      <h2 id="projets">Mes projets</h2>
+      <!-- Ajouter une image : la déposer dans public/_site/projets/ (format 16:9), puis
+           remplacer le <div class="project-media project-media-empty"> du projet par un
+           <img class="project-media"> comme celui d'Aproxy. -->
+      <div class="grid" data-stagger>
+        <article class="card project">
+          <div class="project-media project-media-empty" aria-hidden="true">Linksy</div>
+          <span class="project-tag">Web</span>
+          <h3>Linksy</h3>
+          <p>Page de bio personnalisée.</p>
+        </article>
+        <article class="card project">
+          <img class="project-media" src="/_site/projets/aproxy.webp?v=<!--ASSET_V-->" width="960" height="540" alt="Page d'accueil d'aproxy" loading="lazy" />
+          <span class="project-tag">Web</span>
+          <h3>Aproxy</h3>
+          <p>Proxy web : les sites s'ouvrent depuis nos serveurs, sans rien installer.</p>
+          <a class="project-link" href="/">Ouvrir aproxy</a>
+        </article>
+        <article class="card project">
+          <img class="project-media" src="/_site/projets/chess.webp?v=<!--ASSET_V-->" width="960" height="540" alt="Échiquier Chess.com avec les flèches du bot" loading="lazy" />
+          <span class="project-tag">Bot</span>
+          <h3>Bot Chess.com</h3>
+          <p>Extension d'analyse avec Stockfish 16 : flèches, score et jeu automatique.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!--SITE_FOOTER-->
+</body>
+</html>
